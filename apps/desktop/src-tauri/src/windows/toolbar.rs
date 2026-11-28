@@ -52,13 +52,14 @@ pub(crate) fn position_toolbar(app: &tauri::AppHandle) -> Result<()> {
             let work = Rect::work_area(&monitor);
             let scale = monitor.scale_factor();
             let position = state.preferences.toolbar_position;
+            let bar = state.preferences.toolbar_layout;
             let toolbar = app.state::<Toolbar>();
-            let layout = dock(position, work, scale, toolbar.lock().expanded);
+            let layout = dock(position, bar, work, scale, toolbar.lock().expanded);
             layout.place(&window, scale)?;
             // Popover space must not enlarge the cursor-proximity area: otherwise
             // moving away into the transparent part of the window keeps it open.
             toolbar.lock().layout = Some(TrackingLayout {
-                dock: dock(position, work, scale, false),
+                dock: dock(position, bar, work, scale, false),
                 window: layout,
                 scale,
                 cursor_factor: cursor_factor(scale, cursor_scale(app)),

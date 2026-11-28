@@ -8,6 +8,8 @@ type Options = {
   readonly placement: ToolbarPosition;
   readonly host: HTMLDivElement | undefined;
   readonly tooltip: HTMLDivElement | undefined;
+  /** An open popup beside the bar; tooltips for its buttons may line up past the bar's end. */
+  readonly popup?: HTMLElement | undefined;
 };
 
 /** Shared tooltip state for DOM hover, keyboard focus, and native cursor samples. */
@@ -57,7 +59,8 @@ export function createToolbarHints(options: Options) {
     const center = vertical
       ? (anchor.top + anchor.bottom) / 2 - bounds.top
       : (anchor.left + anchor.right) / 2 - bounds.left;
-    const available = vertical ? bounds.height : bounds.width;
+    const popup = options.popup?.getBoundingClientRect();
+    const available = Math.max(vertical ? bounds.height : bounds.width, popup ? (vertical ? popup.bottom - bounds.top : popup.right - bounds.left) : 0);
     offset = Math.max(0, Math.min(center - size / 2, available - size));
     ready = true;
   }

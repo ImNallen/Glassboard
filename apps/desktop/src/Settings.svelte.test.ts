@@ -324,6 +324,23 @@ it('turns opening at login on and off from the General tab', async () => {
   expect(await getAutostart()).toBe(false);
 });
 
+it('switches the toolbar layout from the General tab, starting on Full', async () => {
+  const session = await setup('general');
+  const layouts = document.querySelector('[aria-labelledby="layout-title"]')!;
+  const option = (name: string) => [...layouts.querySelectorAll('button')].find(button => button.textContent === name)!;
+  expect(document.getElementById('layout-title')?.textContent).toBe('Toolbar layout');
+  expect([...layouts.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Compact', 'Full']);
+  expect(option('Full').getAttribute('aria-pressed')).toBe('true');
+  expect(option('Compact').getAttribute('aria-pressed')).toBe('false');
+  option('Compact').click();
+  await vi.waitFor(() => expect(session().preferences.toolbarLayout).toBe('compact'));
+  await vi.waitFor(() => expect(option('Compact').getAttribute('aria-pressed')).toBe('true'));
+  expect(option('Full').getAttribute('aria-pressed')).toBe('false');
+  option('Full').click();
+  await vi.waitFor(() => expect(session().preferences.toolbarLayout).toBe('full'));
+  await vi.waitFor(() => expect(option('Full').getAttribute('aria-pressed')).toBe('true'));
+});
+
 it('checks for updates from the header without a message when nothing is new', async () => {
   await setup('general');
   const button = () => document.querySelector<HTMLButtonElement>('header button.update')!;
