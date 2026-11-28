@@ -122,12 +122,15 @@
     popup = name;
   }
   const togglePopup = (name: 'colors' | 'stroke') => popup === name ? closePopup() : openPopup(name);
+  let overSlot = false;
   /** DOM pointer events and native cursor samples both report what is under the pointer here. */
   function trackPointer(target: Element | null) {
     if (!compact) return;
     const within = target && hostElement?.contains(target) ? target : null;
     const inSlot = Boolean(within?.closest('.tool-slot'));
-    if (inSlot && expanded && session.mode === 'draw') openPopup('tools');
+    // Native samples repeat every frame, so only entering the slot opens the tools; Escape then stays closed.
+    if (inSlot && !overSlot && expanded && session.mode === 'draw') openPopup('tools');
+    overSlot = inSlot;
     if (!popup) return;
     const stays = Boolean(within?.closest('.toolbar-popup')) || (popup === 'tools' ? inSlot : Boolean(within && bar?.contains(within)));
     if (stays) { clearTimeout(popupTimer); popupTimer = undefined; }

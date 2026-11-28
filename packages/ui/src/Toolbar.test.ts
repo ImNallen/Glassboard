@@ -441,6 +441,18 @@ it('opens the drawing tools from native cursor samples without DOM pointer event
   await tick();
   expect(popup()?.classList.contains('tools-popup')).toBe(true);
   expect(expandToolbar).toHaveBeenLastCalledWith(true);
+  // Escape stays closed while samples keep reporting the slot; leaving and coming back reopens it.
+  document.querySelector<HTMLButtonElement>('.tool-slot')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await tick();
+  expect(popup()).toBeNull();
+  for (let i = 0; i < 3; i++) { await sample({ near: true, x: 20, y: 40 }); await vi.advanceTimersByTimeAsync(16); }
+  expect(popup()).toBeNull();
+  hit = document.querySelector('.toolbar .divider');
+  await sample({ near: true, x: 100, y: 40 });
+  hit = document.querySelector('.tool-slot svg');
+  await sample({ near: true, x: 20, y: 40 });
+  await tick();
+  expect(popup()?.classList.contains('tools-popup')).toBe(true);
   hit = popup()!.querySelector('button');
   await sample({ near: true, x: 20, y: 10 });
   await vi.advanceTimersByTimeAsync(300);
