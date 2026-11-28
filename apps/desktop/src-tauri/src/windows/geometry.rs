@@ -144,13 +144,40 @@ pub enum ToolbarPosition {
     Bottom,
 }
 
-/// The toolbar window centered on one edge of the work area.
-pub(crate) fn dock(position: ToolbarPosition, work: Rect, scale: f64, expanded: bool) -> Rect {
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ToolbarLayout {
+    Compact,
+    Full,
+}
+
+/// The toolbar window's logical size, expanded to make room for tooltips, errors and popups.
+/// Sizes stay even so the bar's center does not move by a rounding pixel when it expands.
+fn toolbar_size(layout: ToolbarLayout, position: ToolbarPosition, expanded: bool) -> (f64, f64) {
+    use ToolbarLayout::{Compact, Full};
+    use ToolbarPosition::Bottom;
     let (long, short) = TOOLBAR_SIZE;
-    let size = match position {
-        ToolbarPosition::Bottom => (long, if expanded { 176.0 } else { short }),
-        _ => (if expanded { 386.0 } else { short }, long),
-    };
+    match (layout, position == Bottom, expanded) {
+        (Full, true, false) => (long, short),
+        (Full, true, true) => (long, 176.0),
+        (Full, false, false) => (short, long),
+        (Full, false, true) => (386.0, long),
+        (Compact, true, false) => (224.0, 64.0),
+        (Compact, true, true) => (420.0, 240.0),
+        (Compact, false, false) => (64.0, 224.0),
+        (Compact, false, true) => (400.0, 420.0),
+    }
+}
+
+/// The toolbar window centered on one edge of the work area.
+pub(crate) fn dock(
+    position: ToolbarPosition,
+    layout: ToolbarLayout,
+    work: Rect,
+    scale: f64,
+    expanded: bool,
+) -> Rect {
+    let size = toolbar_size(layout, position, expanded);
     let margin = 8.0 * scale;
     let (width, height) = work.fit(size, scale, 16.0, 1.0);
     let x = match position {
@@ -250,6 +277,19 @@ pub(crate) fn top_center(work: Rect, size: (f64, f64), scale: f64) -> Rect {
 mod tests {
     use super::*;
 
+    /// Every layout in every position.
+    fn docks() -> impl Iterator<Item = (ToolbarLayout, ToolbarPosition)> {
+        [ToolbarLayout::Compact, ToolbarLayout::Full]
+            .into_iter()
+            .flat_map(|layout| {
+                [
+                    ToolbarPosition::Left,
+                    ToolbarPosition::Right,
+                    ToolbarPosition::Bottom,
+                ]
+                .map(|position| (layout, position))
+            })
+    }
     fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
         Rect {
             x,
@@ -264,12 +304,8 @@ mod tests {
         let work = rect(-2520.0, 70.0, 2460.0, 1370.0);
         let origin = PhysicalPosition::new(-2560, 0);
         let scale = 2.0;
-        for position in [
-            ToolbarPosition::Left,
-            ToolbarPosition::Right,
-            ToolbarPosition::Bottom,
-        ] {
-            let native = dock(position, work, scale, false);
+        for (layout, position) in docks() {
+            let native = dock(position, layout, work, scale, false);
             let css = native.in_css(origin, scale);
             assert_eq!(css.x * scale + f64::from(origin.x), native.x);
             assert_eq!(css.y * scale + f64::from(origin.y), native.y);
@@ -281,14 +317,10 @@ mod tests {
     fn cursor_samples_use_window_css_coordinates_in_every_dock_position() {
         let scale = 2.0;
         let work = rect(-2880.0, 48.0, 2880.0, 1672.0);
-        for position in [
-            ToolbarPosition::Bottom,
-            ToolbarPosition::Left,
-            ToolbarPosition::Right,
-        ] {
-            let docked = dock(position, work, scale, false);
+        for (layout, position) in docks() {
+            let docked = dock(position, layout, work, scale, false);
             for expanded in [false, true] {
-                let window = dock(position, work, scale, expanded);
+                let window = dock(position, layout, work, scale, expanded);
                 let tracking = TrackingLayout {
                     dock: docked,
                     window,
@@ -303,7 +335,7 @@ mod tests {
                 assert_eq!(pointer.y, (y - window.y) / scale);
                 assert!(tracking.pointer_at(1000.0, -1000.0, 20.0).is_none());
             }
-            let window = dock(position, work, scale, true);
+            let window = dock(position, layout, work, scale, true);
             let tracking = TrackingLayout {
                 dock: docked,
                 window,
@@ -322,52 +354,119 @@ mod tests {
     fn centers_the_toolbar_on_each_selected_edge() {
         let work = rect(0.0, 24.0, 1440.0, 836.0);
         assert_eq!(
-            dock(ToolbarPosition::Bottom, work, 1.0, false),
+            dock(
+                ToolbarPosition::Bottom,
+                ToolbarLayout::Full,
+                work,
+                1.0,
+                false
+            ),
             rect(330.0, 776.0, 780.0, 76.0)
         );
         assert_eq!(
-            dock(ToolbarPosition::Left, work, 1.0, false),
+            dock(ToolbarPosition::Left, ToolbarLayout::Full, work, 1.0, false),
             rect(8.0, 52.0, 76.0, 780.0)
         );
         assert_eq!(
-            dock(ToolbarPosition::Right, work, 1.0, false),
+            dock(
+                ToolbarPosition::Right,
+                ToolbarLayout::Full,
+                work,
+                1.0,
+                false
+            ),
             rect(1356.0, 52.0, 76.0, 780.0)
         );
     }
     #[test]
+    fn the_compact_toolbar_docks_a_small_window_on_each_edge() {
+        let work = rect(0.0, 24.0, 1440.0, 836.0);
+        let compact =
+            |position, expanded| dock(position, ToolbarLayout::Compact, work, 1.0, expanded);
+        assert_eq!(
+            compact(ToolbarPosition::Bottom, false),
+            rect(608.0, 788.0, 224.0, 64.0)
+        );
+        assert_eq!(
+            compact(ToolbarPosition::Bottom, true),
+            rect(510.0, 612.0, 420.0, 240.0)
+        );
+        assert_eq!(
+            compact(ToolbarPosition::Left, false),
+            rect(8.0, 330.0, 64.0, 224.0)
+        );
+        assert_eq!(
+            compact(ToolbarPosition::Left, true),
+            rect(8.0, 232.0, 400.0, 420.0)
+        );
+        assert_eq!(
+            compact(ToolbarPosition::Right, false),
+            rect(1368.0, 330.0, 64.0, 224.0)
+        );
+        assert_eq!(
+            compact(ToolbarPosition::Right, true),
+            rect(1032.0, 232.0, 400.0, 420.0)
+        );
+    }
+    #[test]
+    fn the_full_toolbar_keeps_its_sizes() {
+        let work = rect(0.0, 24.0, 1440.0, 836.0);
+        let full = |position, expanded| {
+            let docked = dock(position, ToolbarLayout::Full, work, 1.0, expanded);
+            (docked.width, docked.height)
+        };
+        assert_eq!(full(ToolbarPosition::Bottom, false), (780.0, 76.0));
+        assert_eq!(full(ToolbarPosition::Bottom, true), (780.0, 176.0));
+        assert_eq!(full(ToolbarPosition::Left, false), (76.0, 780.0));
+        assert_eq!(full(ToolbarPosition::Left, true), (386.0, 780.0));
+        assert_eq!(full(ToolbarPosition::Right, false), (76.0, 780.0));
+        assert_eq!(full(ToolbarPosition::Right, true), (386.0, 780.0));
+    }
+    #[test]
     fn error_panels_expand_inward_without_moving_the_toolbar() {
         let work = rect(0.0, 24.0, 1440.0, 836.0);
-        for position in [
-            ToolbarPosition::Left,
-            ToolbarPosition::Right,
-            ToolbarPosition::Bottom,
-        ] {
-            let closed = dock(position, work, 1.0, false);
-            let open = dock(position, work, 1.0, true);
-            match position {
-                ToolbarPosition::Left => assert_eq!((closed.x, closed.y), (open.x, open.y)),
-                ToolbarPosition::Right => assert_eq!(
-                    (closed.x + closed.width, closed.y),
-                    (open.x + open.width, open.y)
-                ),
-                ToolbarPosition::Bottom => assert_eq!(
-                    (closed.x, closed.y + closed.height),
-                    (open.x, open.y + open.height)
-                ),
-            }
+        for (layout, position) in docks() {
+            let closed = dock(position, layout, work, 1.0, false);
+            let open = dock(position, layout, work, 1.0, true);
+            let center_x = |r: Rect| r.x + r.width / 2.0;
+            let center_y = |r: Rect| r.y + r.height / 2.0;
+            let anchor = |r: Rect| match position {
+                ToolbarPosition::Left => (r.x, center_y(r)),
+                ToolbarPosition::Right => (r.x + r.width, center_y(r)),
+                ToolbarPosition::Bottom => (center_x(r), r.y + r.height),
+            };
+            assert_eq!(anchor(closed), anchor(open), "{layout:?} {position:?}");
         }
     }
     #[test]
     fn handles_scaled_negative_coordinates_and_short_displays() {
         let work = rect(-2880.0, 48.0, 2880.0, 1672.0);
         assert_eq!(
-            dock(ToolbarPosition::Bottom, work, 2.0, false),
+            dock(
+                ToolbarPosition::Bottom,
+                ToolbarLayout::Full,
+                work,
+                2.0,
+                false
+            ),
             rect(-2220.0, 1552.0, 1560.0, 152.0)
         );
         let small = rect(0.0, 0.0, 500.0, 450.0);
-        let side = dock(ToolbarPosition::Left, small, 1.0, false);
+        let side = dock(
+            ToolbarPosition::Left,
+            ToolbarLayout::Full,
+            small,
+            1.0,
+            false,
+        );
         assert_eq!((side.y, side.height), (8.0, 434.0));
-        let bottom = dock(ToolbarPosition::Bottom, small, 1.0, false);
+        let bottom = dock(
+            ToolbarPosition::Bottom,
+            ToolbarLayout::Full,
+            small,
+            1.0,
+            false,
+        );
         assert_eq!((bottom.x, bottom.width), (8.0, 484.0));
     }
     #[test]

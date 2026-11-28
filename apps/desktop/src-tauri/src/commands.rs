@@ -408,7 +408,8 @@ pub(crate) fn update_preferences(app: &tauri::AppHandle, preferences: Preference
     if rebound {
         rebind(app, &saves, &changed, &old, &preferences)?;
     }
-    let reposition = old.toolbar_position != preferences.toolbar_position;
+    let reposition = old.toolbar_position != preferences.toolbar_position
+        || old.toolbar_layout != preferences.toolbar_layout;
     {
         let state = app.state::<AppState>();
         let mut state = state.0.lock().unwrap();

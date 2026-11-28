@@ -1,6 +1,6 @@
 use crate::{
     i18n::{t, Language, Text},
-    windows::geometry::ToolbarPosition,
+    windows::geometry::{ToolbarLayout, ToolbarPosition},
     Result,
 };
 use serde::{Deserialize, Serialize};
@@ -201,6 +201,7 @@ pub(crate) struct Preferences {
     pub(crate) rainbow_colors: ColorSequence,
     /// The colors Shifting steps through, one per shape.
     pub(crate) cycle_colors: ColorSequence,
+    pub(crate) toolbar_layout: ToolbarLayout,
     pub(crate) toolbar_position: ToolbarPosition,
     pub(crate) auto_fade_seconds: AutoFadeSeconds,
     pub(crate) tutorial_completed: bool,
@@ -432,7 +433,7 @@ mod tests {
     fn hex(color: &str) -> HexColor {
         HexColor(color.into())
     }
-    const CUSTOM_JSON: &str = r##"{"tool":"highlighter","color":"#123aBC","colorMode":"cycle","size":"large","fill":true,"shortcut":"Alt+Shift+KeyG","captureShortcut":"","keybindings":{"color-red":"Digit9","copy":"","undo":"CommandOrControl+KeyU"},"swatches":["#111111","#eeeeee","#4dcaa0","#f2c85b","#F46B78","#669df0"],"rainbowColors":["#000000","#ffffff"],"cycleColors":["#f46b78","#f2c85b","#4dcaa0","#4fc5d5","#669df0","#a184e8","#e580b5","#123456"],"toolbarPosition":"left","autoFadeSeconds":5,"tutorialCompleted":true,"language":"de"}"##;
+    const CUSTOM_JSON: &str = r##"{"tool":"highlighter","color":"#123aBC","colorMode":"cycle","size":"large","fill":true,"shortcut":"Alt+Shift+KeyG","captureShortcut":"","keybindings":{"color-red":"Digit9","copy":"","undo":"CommandOrControl+KeyU"},"swatches":["#111111","#eeeeee","#4dcaa0","#f2c85b","#F46B78","#669df0"],"rainbowColors":["#000000","#ffffff"],"cycleColors":["#f46b78","#f2c85b","#4dcaa0","#4fc5d5","#669df0","#a184e8","#e580b5","#123456"],"toolbarLayout":"compact","toolbarPosition":"left","autoFadeSeconds":5,"tutorialCompleted":true,"language":"de"}"##;
     fn shortcut(text: &str) -> GlobalShortcut {
         String::from(text).try_into().unwrap()
     }
@@ -519,6 +520,7 @@ mod tests {
             ("tool", json!("pencil")),
             ("colorMode", json!("neon")),
             ("toolbarPosition", json!("top")),
+            ("toolbarLayout", json!("tiny")),
             ("autoFadeSeconds", json!(4)),
             ("size", json!("huge")),
             ("size", json!("Medium")),
@@ -693,7 +695,7 @@ mod tests {
         let dir = scratch_dir("field");
         std::fs::create_dir_all(&dir).unwrap();
         let saved = r##"{"tool":"pencil","color":"#123abc","shortcut":"Alt+KeyG",
-            "keybindings":{"undo":"CommandOrControl+KeyU"},"toolbarPosition":"left",
+            "keybindings":{"undo":"CommandOrControl+KeyU"},"toolbarLayout":"compact","toolbarPosition":"left",
             "autoFadeSeconds":4,"tutorialCompleted":true}"##;
         std::fs::write(dir.join(FILE_NAME), saved).unwrap();
         let (preferences, warning) = load_from(&dir);
@@ -704,6 +706,7 @@ mod tests {
                 color: hex("#123abc"),
                 shortcut: shortcut("Alt+KeyG"),
                 keybindings: Keybindings([("undo".into(), "CommandOrControl+KeyU".into())].into()),
+                toolbar_layout: ToolbarLayout::Compact,
                 toolbar_position: ToolbarPosition::Left,
                 tutorial_completed: true,
                 ..Preferences::default()
@@ -798,6 +801,50 @@ mod tests {
             preferences,
             Preferences {
                 tool: Tool::Pen,
+                ..Preferences::default()
+            }
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn files_without_a_toolbar_layout_load_full_and_compact_round_trips() {
+        let dir = scratch_dir("layout");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(FILE_NAME),
+            json!({"version": 1, "tool": "pen", "toolbarPosition": "left"}).to_string(),
+        )
+        .unwrap();
+        let (preferences, warning) = load_from(&dir);
+        assert!(warning.is_none());
+        assert_eq!(preferences.toolbar_layout, ToolbarLayout::Full);
+        let compact = Preferences {
+            toolbar_layout: ToolbarLayout::Compact,
+            ..preferences
+        };
+        compact.save_to(&dir).unwrap();
+        let (loaded, warning) = load_from(&dir);
+        assert!(warning.is_none());
+        assert_eq!(loaded, compact);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn an_unknown_toolbar_layout_resets_only_the_layout() {
+        let dir = scratch_dir("bad-layout");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(FILE_NAME),
+            json!({"version": 1, "tool": "pen", "toolbarPosition": "left", "toolbarLayout": "tiny"})
+                .to_string(),
+        )
+        .unwrap();
+        let (preferences, warning) = load_from(&dir);
+        assert!(warning.is_some());
+        assert_eq!(
+            preferences,
+            Preferences {
+                tool: Tool::Pen,
+                toolbar_position: ToolbarPosition::Left,
                 ..Preferences::default()
             }
         );

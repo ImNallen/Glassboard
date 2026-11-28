@@ -263,7 +263,14 @@ fn finish_present(
     let attached = {
         let state = app.state::<AppState>();
         let mut state = state.0.lock().unwrap();
-        let layout = dock(state.preferences.toolbar_position, work, scale, false);
+        let preferences = &state.preferences;
+        let layout = dock(
+            preferences.toolbar_position,
+            preferences.toolbar_layout,
+            work,
+            scale,
+            false,
+        );
         let ready = ReadyCapture {
             toolbar_dock: layout.in_css(*display, scale),
             image: Arc::new(image),
