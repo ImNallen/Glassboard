@@ -22,6 +22,7 @@
   --gb-error-surface: #fce5e2;
   --gb-error-text: #8a2924;
   --gb-shadow: #18213124;
+  --gb-track-surface: #e8ecf1;
   --gb-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -47,6 +48,7 @@
     --gb-error-surface: #6a3434;
     --gb-error-text: #ffe5e1;
     --gb-shadow: #00000033;
+    --gb-track-surface: #30333a;
   }
 }
 
@@ -96,4 +98,34 @@
 .size-sample { width: 16px; border-radius: 4px; background: currentColor; }
 .fade-button { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fade-button span { line-height: 1; text-align: center; }
+/* The compact Essentials bar: one tool slot with popups for the drawing tools, colors, and stroke settings.
+   Popups live inside the bar, which doesn't scroll, so they can sit beyond its edge. */
+.toolbar-host.compact .toolbar { position: relative; overflow: visible; height: 40px; gap: 1px; padding: 4px 5px; border-radius: 11px; }
+.toolbar-host.vertical.compact { width: 40px; }
+.toolbar-host.vertical.compact .toolbar { width: 40px; height: auto; flex-direction: column; align-items: center; padding: 5px 4px; }
+.toolbar-host.compact .icon-button { width: 30px; height: 30px; border-radius: 6px; }
+.toolbar-host.compact .icon-button.active { box-shadow: none; }
+.toolbar-host.compact .divider { width: 1px; height: 17px; margin: 0; }
+.toolbar-host.vertical.compact .divider { width: 17px; height: 1px; margin: 0; }
+.toolbar-host.compact .color-dot { width: 15px; height: 15px; }
+.toolbar-host.compact .error-banner { bottom: 50px; }
+.toolbar-host.vertical.compact .error-banner { bottom: auto; }
+.toolbar-popup { position: absolute; z-index: 25; left: -1px; bottom: calc(100% + 7px); display: flex; align-items: center; gap: 1px; height: 40px; padding: 4px 5px; border: 1px solid var(--gb-border); border-radius: 11px; background: var(--gb-surface); box-shadow: 0 4px 10px var(--gb-shadow); }
+.colors-popup { left: 31px; }
+.vertical .toolbar-popup { bottom: auto; top: -1px; left: calc(100% + 7px); flex-direction: column; width: 40px; height: auto; padding: 5px 4px; }
+.right .toolbar-popup { left: auto; right: calc(100% + 7px); }
+.vertical .colors-popup { left: calc(100% + 7px); top: 31px; }
+.right .colors-popup { left: auto; }
+.toolbar-popup.stroke-panel { bottom: calc(100% + 11px); flex-direction: column; align-items: stretch; gap: 10px; width: max-content; height: auto; padding: 10px; }
+.vertical .toolbar-popup.stroke-panel { bottom: auto; left: calc(100% + 11px); width: max-content; }
+.right .toolbar-popup.stroke-panel { left: auto; right: calc(100% + 11px); }
+.stroke-section { display: flex; flex-direction: column; gap: 5px; }
+.stroke-heading { font-size: 12px; line-height: 15px; font-weight: 500; color: var(--gb-text); }
+.segments { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--gb-track-surface); }
+.toolbar-host .segment { display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 5px; font-size: 11px; line-height: 1; color: var(--gb-muted); font-variant-numeric: tabular-nums; transition: background .12s, color .12s; }
+.toolbar-host .segment:hover { color: var(--gb-text); }
+.toolbar-host .segment.active { background: var(--gb-selected); color: var(--gb-text); font-weight: 500; }
+.size-option { flex-direction: column; gap: 3px; width: 62px; height: 34px; }
+.size-preview { width: 18px; background: var(--gb-text); }
+.fade-option { width: 46px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { .collapsed .toolbar, .left.collapsed .toolbar, .right.collapsed .toolbar { transform: none; } .collapsed .pill:hover { transform: translateX(-50%); } .vertical.collapsed .pill:hover { transform: translateY(-50%); } }
