@@ -4,7 +4,7 @@
   import GitHubIcon from '@glassboard/ui/GitHubIcon.svelte';
   import Logo from '@glassboard/ui/Logo.svelte';
   import { list, locale, number, t, type Message } from '@glassboard/ui/i18n';
-  import { action, native, savePreferences, type Preferences, type Session, type ToolbarPosition, type Action } from '@glassboard/ui/session';
+  import { action, native, savePreferences, type Preferences, type Session, type ToolbarLayout, type ToolbarPosition, type Action } from '@glassboard/ui/session';
   import { COLOR_SHORTCUTS, DEFAULT_CAPTURE_SHORTCUT, DEFAULT_SHORTCUT, type GlobalCommand, KEYBINDING_GROUPS, KEYBINDINGS, keybinding, platformMac, rebindCommand, rebindGlobal, sameShortcut, shortcutLabel, TOOL_SHORTCUTS } from '@glassboard/ui/shortcuts';
   import { AUTO_FADE_OPTIONS } from '@glassboard/ui/drawing';
   import { rainbowPreview, shiftingPreview, swatchColor, swatchName } from '@glassboard/ui/swatches';
@@ -24,6 +24,7 @@
     { id: 'colors', label: 'Colors', icon: Palette },
     { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
   ];
+  const LAYOUTS: readonly { id: ToolbarLayout; label: Message }[] = [{ id: 'compact', label: 'Compact' }, { id: 'full', label: 'Full' }];
   const POSITIONS: readonly { id: ToolbarPosition; label: Message }[] = [{ id: 'left', label: 'Left' }, { id: 'bottom', label: 'Bottom' }, { id: 'right', label: 'Right' }];
   const ICONS: Record<string, typeof Keyboard> = { undo: Undo2, redo: Redo2, hide: EyeOff, 'size-smaller': Minus, 'size-larger': Plus, capture: Scan, copy: Copy, ...Object.fromEntries(TOOL_SHORTCUTS.map(tool => [tool.command, TOOL_ICONS[tool.id]])) };
   const REPOSITORY_URL = 'https://github.com/ImNallen/Glassboard';
@@ -204,6 +205,14 @@
 
         <section class="group" aria-labelledby="drawing-title">
           <h2 id="drawing-title">{t('Drawing')}</h2>
+          <div class="drawing-setting">
+            <h3 id="layout-title">{t('Toolbar layout')}</h3>
+            <div class="segmented" role="group" aria-labelledby="layout-title">
+              {#each LAYOUTS as layout}
+                <button class:chosen={preferences.toolbarLayout === layout.id} aria-pressed={preferences.toolbarLayout === layout.id} disabled={busy} onclick={() => update({ toolbarLayout: layout.id })}>{t(layout.label)}</button>
+              {/each}
+            </div>
+          </div>
           <div class="drawing-setting">
             <h3 id="position-title">{t('Toolbar position')}</h3>
             <div class="positions" role="group" aria-labelledby="position-title">
