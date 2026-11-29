@@ -281,8 +281,9 @@ pub(crate) fn expand_toolbar(
     if Surface::parse(window.label()) != Some(Surface::Toolbar) {
         return Err(Text::untranslated("Only the toolbar can resize itself"));
     }
+    // The window already has room; this only changes where it takes the cursor.
     app.state::<Toolbar>().set_expanded(expanded);
-    position_toolbar(&app)
+    Ok(())
 }
 /// Whether Glassboard opens at login. The OS holds this setting, so it can change outside the app.
 #[tauri::command]

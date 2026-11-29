@@ -221,10 +221,18 @@ pub(crate) struct ToolbarPointer {
 }
 
 impl TrackingLayout {
-    pub(crate) fn pointer_at(&self, x: f64, y: f64, margin: f64) -> Option<ToolbarPointer> {
+    /// The cursor in window CSS pixels while it is near the dock or, when the toolbar
+    /// shows content beyond the bar (`expanded`), anywhere over its window.
+    pub(crate) fn pointer_at(
+        &self,
+        x: f64,
+        y: f64,
+        margin: f64,
+        expanded: bool,
+    ) -> Option<ToolbarPointer> {
         let (x, y) = (x * self.cursor_factor, y * self.cursor_factor);
         let near = self.dock.contains(x, y, margin * self.scale);
-        if !near && !self.window.contains(x, y, 0.0) {
+        if !(near || expanded && self.window.contains(x, y, 0.0)) {
             return None;
         }
         Some(ToolbarPointer {
@@ -234,10 +242,14 @@ impl TrackingLayout {
         })
     }
     /// Logical pixels the cursor must travel before `pointer_at` reports it.
-    pub(crate) fn distance_to(&self, x: f64, y: f64, margin: f64) -> f64 {
+    pub(crate) fn distance_to(&self, x: f64, y: f64, margin: f64, expanded: bool) -> f64 {
         let (x, y) = (x * self.cursor_factor, y * self.cursor_factor);
         let near = (self.dock.distance(x, y) / self.scale - margin).max(0.0);
-        near.min(self.window.distance(x, y) / self.scale)
+        if expanded {
+            near.min(self.window.distance(x, y) / self.scale)
+        } else {
+            near
+        }
     }
 }
 
@@ -341,11 +353,13 @@ mod tests {
                 };
                 let x = docked.x + 30.0 * scale;
                 let y = docked.y + 30.0 * scale;
-                let pointer = tracking.pointer_at(x, y, 20.0).unwrap();
+                let pointer = tracking.pointer_at(x, y, 20.0, expanded).unwrap();
                 assert!(pointer.near);
                 assert_eq!(pointer.x, (x - window.x) / scale);
                 assert_eq!(pointer.y, (y - window.y) / scale);
-                assert!(tracking.pointer_at(1000.0, -1000.0, 20.0).is_none());
+                assert!(tracking
+                    .pointer_at(1000.0, -1000.0, 20.0, expanded)
+                    .is_none());
             }
             let window = dock(position, layout, work, scale, true);
             let tracking = TrackingLayout {
@@ -359,7 +373,11 @@ mod tests {
                 _ => (window.x + 30.0, window.y + 30.0),
             };
             // The tooltip stays hoverable without expanding the dock proximity area.
-            assert!(!tracking.pointer_at(x, y, 20.0).unwrap().near);
+            assert!(!tracking.pointer_at(x, y, 20.0, true).unwrap().near);
+            // With nothing beyond the bar, the empty part of the window is not tracked.
+            assert!(tracking.pointer_at(x, y, 20.0, false).is_none());
+            assert!(tracking.distance_to(x, y, 20.0, false) > 0.0);
+            assert_eq!(tracking.distance_to(x, y, 20.0, true), 0.0);
         }
     }
     #[test]
@@ -491,9 +509,9 @@ mod tests {
             scale: 1.0,
             cursor_factor: 0.5,
         };
-        let pointer = tracking.pointer_at(2000.0, 800.0, 20.0).unwrap();
+        let pointer = tracking.pointer_at(2000.0, 800.0, 20.0, false).unwrap();
         assert_eq!((pointer.near, pointer.x, pointer.y), (true, 32.0, 52.0));
-        assert!(tracking.pointer_at(1000.0, 400.0, 20.0).is_none());
+        assert!(tracking.pointer_at(1000.0, 400.0, 20.0, false).is_none());
     }
     #[test]
     fn distance_to_is_zero_where_the_pointer_is_reported() {
@@ -507,14 +525,19 @@ mod tests {
             cursor_factor: 1.0,
         };
         for (x, y) in [(1100.0, 1850.0), (1100.0, 1700.0), (980.0, 1850.0)] {
-            assert!(tracking.pointer_at(x, y, 20.0).is_some());
-            assert_eq!(tracking.distance_to(x, y, 20.0), 0.0);
+            assert!(tracking.pointer_at(x, y, 20.0, true).is_some());
+            assert_eq!(tracking.distance_to(x, y, 20.0, true), 0.0);
         }
         // 400 physical pixels left of the dock is 200 logical, less the 20 margin.
-        assert_eq!(tracking.distance_to(600.0, 1850.0, 20.0), 180.0);
+        assert_eq!(tracking.distance_to(600.0, 1850.0, 20.0, true), 180.0);
         // Above the window, the window edge is nearer than the dock's margin.
-        assert_eq!(tracking.distance_to(1100.0, 1400.0, 20.0), 100.0);
-        assert!(tracking.pointer_at(1100.0, 1400.0, 20.0).is_none());
+        assert_eq!(tracking.distance_to(1100.0, 1400.0, 20.0, true), 100.0);
+        assert!(tracking.pointer_at(1100.0, 1400.0, 20.0, true).is_none());
+        // With nothing shown beyond the bar, the room above it is not reported until the margin.
+        assert!(tracking.pointer_at(1100.0, 1700.0, 20.0, false).is_none());
+        assert_eq!(tracking.distance_to(1100.0, 1700.0, 20.0, false), 30.0);
+        assert_eq!(tracking.distance_to(1100.0, 1400.0, 20.0, false), 180.0);
+        assert!(tracking.pointer_at(1100.0, 1850.0, 20.0, false).is_some());
     }
     #[test]
     fn tao_coordinates_share_points_on_macos_and_pixels_elsewhere() {

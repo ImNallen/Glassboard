@@ -141,6 +141,61 @@ it('shows and updates unfocused tooltips from native cursor samples without a cl
   expect(document.querySelector('.toolbar-host')?.classList.contains('collapsed')).toBe(true);
 });
 
+it('keeps a tooltip and mirrors hover while native samples cross gaps between buttons', async () => {
+  await setup();
+  let hit: Element | null = button('Pen');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => hit) });
+  const sample = vi.mocked(toolbarPointer).mock.calls[0][0];
+  const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent ?? '';
+  await sample({ near: true, x: 80, y: 40 });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(tooltip()).toContain('Pen');
+  expect(button('Pen').classList.contains('pointer-hover')).toBe(true);
+  // The divider and the bar's padding are part of the toolbar: the tooltip waits for the next button.
+  hit = document.querySelector('.toolbar .divider');
+  await sample({ near: true, x: 300, y: 40 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()).toContain('Pen');
+  expect(button('Pen').classList.contains('pointer-hover')).toBe(false);
+  hit = button('Black');
+  await sample({ near: true, x: 320, y: 40 });
+  await tick();
+  expect(tooltip()).toContain('Black');
+  // Leaving the toolbar hides it.
+  hit = document.body;
+  await sample({ near: false, x: 320, y: 5 });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  expect(document.querySelector('.pointer-hover')).toBeNull();
+});
+
+it.each(['dom', 'native'] as const)('keeps the tooltip when the pointer returns from it to its button (%s)', async source => {
+  await setup();
+  const tooltip = () => document.querySelector<HTMLElement>('[role="tooltip"]');
+  let hit: Element | null = button('Pen');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => hit) });
+  const sample = vi.mocked(toolbarPointer).mock.calls[0][0];
+  const pointTo = async (node: Element, from?: Element) => {
+    hit = node;
+    if (source === 'native') { await sample({ near: true, x: 80, y: 40 }); return; }
+    from?.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: node }));
+    node.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    node.dispatchEvent(new PointerEvent('pointerenter'));
+    await tick();
+  };
+  await pointTo(button('Pen'));
+  await vi.advanceTimersByTimeAsync(200);
+  expect(tooltip()?.textContent).toContain('Pen');
+  await pointTo(tooltip()!, button('Pen'));
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()?.textContent).toContain('Pen');
+  // Leaving the tooltip schedules its dismissal; landing back on the button keeps or restores it.
+  tooltip()!.dispatchEvent(new PointerEvent('pointerleave'));
+  await pointTo(button('Pen'), tooltip()!);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()?.textContent).toContain('Pen');
+});
+
 it('stays open when pinned, even after the tutorial and with the cursor away', async () => {
   const store = writable<Session>({ ...structuredClone(defaults), mode: 'draw', tutorial: null });
   const current = fromStore(store);
@@ -463,6 +518,77 @@ it('opens the drawing tools from native cursor samples without DOM pointer event
   expect(popup()).toBeNull();
   await vi.advanceTimersByTimeAsync(300);
   expect(document.querySelector('.toolbar-host')?.classList.contains('collapsed')).toBe(true);
+});
+
+it('keeps the drawing tools open while the pointer heads for them across other buttons', async () => {
+  await setupCompact({ host: 'window', pinned: false });
+  const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent ?? '';
+  // The tools popup spans x 0–200 above the bar, its bottom edge at y 40; the slot is below at y 70.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('toolbar-popup') ? new DOMRect(0, 0, 200, 40) : new DOMRect();
+  });
+  let hit: Element | null = document.querySelector('.tool-slot svg');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => hit) });
+  const sample = vi.mocked(toolbarPointer).mock.calls[0][0];
+  const slot = document.querySelector('.tool-slot')!;
+  await sample({ near: true, x: 20, y: 70 });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(popup()?.classList.contains('tools-popup')).toBe(true);
+  expect(tooltip()).toContain('Arrow');
+  expect(slot.classList.contains('pointer-hover')).toBe(true);
+
+  // Crossing the eraser on the way up neither closes the tools nor moves hover, as long as the pointer keeps moving.
+  hit = button('Eraser');
+  for (const [x, y] of [[50, 60], [60, 55], [65, 50]]) {
+    await sample({ near: true, x, y });
+    await vi.advanceTimersByTimeAsync(200);
+  }
+  expect(popup()).not.toBeNull();
+  expect(tooltip()).toContain('Arrow');
+  expect(button('Eraser').classList.contains('pointer-hover')).toBe(false);
+  hit = popup()!.querySelector('button[aria-label="Pen"]');
+  await sample({ near: true, x: 70, y: 30 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(popup()).not.toBeNull();
+  expect(tooltip()).toContain('Pen');
+
+  // Pausing on the way means the pointer was after the eraser instead.
+  hit = slot.querySelector('svg');
+  await sample({ near: true, x: 20, y: 70 });
+  hit = button('Eraser');
+  await sample({ near: true, x: 60, y: 55 });
+  await sample({ near: true, x: 60, y: 55 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()).toContain('Eraser');
+  expect(button('Eraser').classList.contains('pointer-hover')).toBe(true);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(popup()).toBeNull();
+
+  // Moving away from the popup closes it as before.
+  hit = slot.querySelector('svg');
+  await sample({ near: true, x: 20, y: 70 });
+  expect(popup()).not.toBeNull();
+  hit = button('Stroke settings');
+  await sample({ near: true, x: 150, y: 70 });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(popup()).toBeNull();
+});
+
+it('keeps a clicked popup open while the pointer rests on the bar on its way', async () => {
+  await setupCompact({ host: 'window', pinned: false });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('toolbar-popup') ? new DOMRect(30, 0, 220, 40) : new DOMRect();
+  });
+  let hit: Element | null = button('Color: Rainbow');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => hit) });
+  const sample = vi.mocked(toolbarPointer).mock.calls[0][0];
+  await sample({ near: true, x: 110, y: 70 });
+  await press('Color: Rainbow');
+  await sample({ near: true, x: 110, y: 70 });
+  hit = button('Stroke settings');
+  await sample({ near: true, x: 140, y: 60 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(popup()?.classList.contains('colors-popup')).toBe(true);
 });
 
 it('switches between the compact and full bars live', async () => {

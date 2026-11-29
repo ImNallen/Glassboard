@@ -84,7 +84,9 @@ pub(crate) struct Toolbar {
 }
 #[derive(Default)]
 struct ToolbarState {
-    /// The window has grown to make room for an error panel.
+    /// The toolbar shows a tooltip, popup or error beyond the bar, so its whole window
+    /// takes the cursor. The window always has room for them: resizing it on every
+    /// tooltip flashed a frame of the old layout, top-aligned, before the webview caught up.
     expanded: bool,
     /// Physical window and dock bounds for focus-independent cursor tracking.
     layout: Option<TrackingLayout>,
@@ -102,8 +104,13 @@ impl Toolbar {
             self.wake.notify_one();
         }
     }
+    /// Lets the tracker pass the cursor through the empty part of the window, or not, at once.
     pub(crate) fn set_expanded(&self, expanded: bool) {
-        self.lock().expanded = expanded;
+        let mut state = self.lock();
+        if state.expanded != expanded {
+            state.expanded = expanded;
+            self.wake.notify_one();
+        }
     }
 }
 
@@ -119,7 +126,7 @@ pub(crate) fn position_toolbar(app: &tauri::AppHandle) -> Result<()> {
             let position = state.preferences.toolbar_position;
             let bar = state.preferences.toolbar_layout;
             let toolbar = app.state::<Toolbar>();
-            let layout = dock(position, bar, work, scale, toolbar.lock().expanded);
+            let layout = dock(position, bar, work, scale, true);
             layout.place(&window, scale)?;
             // Popover space must not enlarge the cursor-proximity area: otherwise
             // moving away into the transparent part of the window keeps it open.
@@ -138,9 +145,13 @@ pub(crate) fn watch_toolbar_proximity(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         let toolbar = app.state::<Toolbar>();
         let mut sampler = PointerSampler::new(Instant::now());
+        // Whether the window last let clicks through to the drawing below; unknown after a pause,
+        // since the toolbar window may have been replaced meanwhile.
+        let mut passing_through = None;
         loop {
             let mut state = toolbar.lock();
             while !state.active {
+                passing_through = None;
                 if sampler.stop() {
                     let _ = app.emit_to(
                         Surface::Toolbar.label(),
@@ -150,16 +161,27 @@ pub(crate) fn watch_toolbar_proximity(app: tauri::AppHandle) {
                 }
                 state = toolbar.wake.wait(state).unwrap();
             }
-            let layout = state.layout;
+            let (layout, expanded) = (state.layout, state.expanded);
             drop(state);
             // Cursor position in toolbar CSS pixels, even when the canvas owns keyboard focus.
             let sample = layout.zip(app.cursor_position().ok());
             let pointer = sample.and_then(|(layout, cursor)| {
-                layout.pointer_at(cursor.x, cursor.y, TOOLBAR_REVEAL_MARGIN)
+                layout.pointer_at(cursor.x, cursor.y, TOOLBAR_REVEAL_MARGIN, expanded)
             });
             let distance = sample.map(|(layout, cursor)| {
-                layout.distance_to(cursor.x, cursor.y, TOOLBAR_REVEAL_MARGIN)
+                layout.distance_to(cursor.x, cursor.y, TOOLBAR_REVEAL_MARGIN, expanded)
             });
+            // The window keeps room for tooltips and popups, so the drawing below gets the
+            // cursor except where the toolbar reports it. The reveal margin turns the bar
+            // back on before the cursor arrives. Without a cursor sample, the window stays clickable.
+            let pass_through = sample.is_some() && pointer.is_none();
+            if passing_through != Some(pass_through) {
+                if let Some(window) = Surface::Toolbar.window(&app) {
+                    if window.set_ignore_cursor_events(pass_through).is_ok() {
+                        passing_through = Some(pass_through);
+                    }
+                }
+            }
             let (send, wait) = sampler.sample(pointer, distance, Instant::now());
             if let Some(pointer) = send {
                 let _ = app.emit_to(Surface::Toolbar.label(), "toolbar-pointer", pointer);

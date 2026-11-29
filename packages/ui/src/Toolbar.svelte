@@ -29,7 +29,10 @@
   let focused = $state(false);
   // Starts as the pill; the toolbar only opens while something holds it open.
   let expanded = $state(false);
+  // The pointer is on its way from a popup's button to the popup, crossing other buttons.
+  let aiming = false;
   const hints = createToolbarHints({
+    get aiming() { return aiming; },
     // The stroke panel leaves no room for a tooltip beyond it in the native window, and its choices name themselves.
     get drawing() { return session.mode === 'draw' && popup !== 'stroke'; },
     get expanded() { return expanded; },
@@ -61,8 +64,9 @@
       if (disposed) return;
       const target = pointer && expanded && session.mode === 'draw'
         ? document.elementFromPoint(pointer.x, pointer.y) : null;
-      hints.hoverTarget(target);
-      trackPointer(target);
+      trackPointer(target, pointer);
+      // WebKit sends this window no hover while another app is active, so samples stand in for :hover.
+      if (!aiming) { showHover(target); hints.hoverTarget(target); }
     }).then(fn => { if (disposed) fn(); else stop = fn; }).catch(errors.report);
     return () => { disposed = true; stop(); hints.dismiss(); };
   });
@@ -115,26 +119,89 @@
     clearTimeout(popupTimer);
     popupTimer = undefined;
     popup = null;
+    clearTimeout(aimTimer);
+    aiming = false;
+    aimFrom = null;
   }
   function openPopup(name: NonNullable<typeof popup>) {
     clearTimeout(popupTimer);
     popupTimer = undefined;
+    if (popup !== name) aimFrom = null;
     popup = name;
   }
   const togglePopup = (name: 'colors' | 'stroke') => popup === name ? closePopup() : openPopup(name);
+  // How long a pointer heading for a popup may pause on the way before the popup closes.
+  const AIM_GRACE = 300;
+  const TRIGGERS = { tools: '.tool-slot', colors: '.color-trigger', stroke: '.stroke-trigger' } as const;
+  type Point = { x: number; y: number };
+  // The last point on the open popup's button, and the last point seen while heading from it.
+  let aimFrom: Point | null = null;
+  let aimLast: Point | null = null;
+  let lastTarget: Element | null = null;
+  /** Whether `point` lies between `aimFrom` and the popup's facing edge, so the pointer is on its way there. */
+  function headingForPopup(point: Point) {
+    if (!aimFrom || !popupElement) return false;
+    const { left, right, top, bottom } = popupElement.getBoundingClientRect();
+    const [a, b] = placement === 'left' ? [{ x: left, y: top }, { x: left, y: bottom }]
+      : placement === 'right' ? [{ x: right, y: top }, { x: right, y: bottom }]
+      : [{ x: left, y: bottom }, { x: right, y: bottom }];
+    const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const sides = [side(aimFrom, a, point), side(a, b, point), side(b, aimFrom, point)];
+    return sides.every(value => value >= 0) || sides.every(value => value <= 0);
+  }
+  let aimTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The pointer paused on its way: it was not heading for the popup after all. */
+  function aimExpired() {
+    aimFrom = null;
+    trackPointer(lastTarget, aimLast);
+    showHover(lastTarget);
+    hints.hoverTarget(lastTarget);
+  }
   let overSlot = false;
   /** DOM pointer events and native cursor samples both report what is under the pointer here. */
-  function trackPointer(target: Element | null) {
-    if (!compact) return;
+  function trackPointer(target: Element | null, point?: Point | null) {
+    lastTarget = target;
+    const wasAiming = aiming;
+    aiming = false;
+    if (compact) followPopup(target, point ?? null);
+    if (!aiming) { clearTimeout(aimTimer); aimLast = null; return; }
+    // Restart the grace period while the pointer keeps moving.
+    if (!wasAiming || aimLast?.x !== point?.x || aimLast?.y !== point?.y) {
+      clearTimeout(aimTimer);
+      aimTimer = setTimeout(aimExpired, AIM_GRACE);
+    }
+    aimLast = point ?? null;
+  }
+  function followPopup(target: Element | null, point: Point | null) {
     const within = target && hostElement?.contains(target) ? target : null;
     const inSlot = Boolean(within?.closest('.tool-slot'));
     // Native samples repeat every frame, so only entering the slot opens the tools; Escape then stays closed.
     if (inSlot && !overSlot && expanded && session.mode === 'draw') openPopup('tools');
     overSlot = inSlot;
     if (!popup) return;
-    const stays = Boolean(within?.closest('.toolbar-popup')) || (popup === 'tools' ? inSlot : Boolean(within && bar?.contains(within)));
+    const inPopup = Boolean(within?.closest('.toolbar-popup'));
+    if (within?.closest(TRIGGERS[popup])) aimFrom = point;
+    else if (inPopup) aimFrom = null;
+    // A pointer crossing other buttons toward the popup keeps it open and leaves hover where it was.
+    else aiming = Boolean(point && headingForPopup(point));
+    const stays = aiming || inPopup || (popup === 'tools' ? inSlot : Boolean(within && bar?.contains(within)));
     if (stays) { clearTimeout(popupTimer); popupTimer = undefined; }
     else popupTimer ??= setTimeout(closePopup, COLLAPSE_DELAY);
+  }
+  /** Mirrors :hover for the button under a native cursor sample. */
+  let hoveredButton: Element | null = null;
+  function showHover(target: Element | null) {
+    const button = target && hostElement?.contains(target) ? target.closest('button') : null;
+    if (button === hoveredButton) return;
+    hoveredButton?.classList.remove('pointer-hover');
+    button?.classList.add('pointer-hover');
+    hoveredButton = button;
+  }
+  function pointerEvent(event: PointerEvent) {
+    const target = event.target as Element;
+    trackPointer(target, Number.isFinite(event.clientX) ? { x: event.clientX, y: event.clientY } : null);
+    // Buttons report entering themselves; this notices the pointer leaving the toolbar from a gap.
+    if (event.type === 'pointerover' && !aiming) hints.hoverTarget(target);
   }
   function popupKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !popup) return;
@@ -191,7 +258,7 @@
   <button class="icon-button" disabled={selectingCapture} onclick={() => run('clear')} use:hint={{ label: t('Clear this display') }} aria-label={t('Clear this display')}><Trash2 size={17}/></button>
 {/snippet}
 
-<svelte:window onresize={hints.position} onblur={() => { hints.blur(); closePopup(); }} onpointermove={measure} onpointerover={event => trackPointer(event.target as Element)} onmouseout={event => { if (event.relatedTarget) return; if (host !== 'window') near = false; trackPointer(null); }} />
+<svelte:window onresize={hints.position} onblur={() => { hints.blur(); closePopup(); }} onpointermove={event => { measure(event); pointerEvent(event); }} onpointerover={pointerEvent} onmouseout={event => { if (event.relatedTarget) return; if (host !== 'window') near = false; trackPointer(null); hints.hoverTarget(null); }} />
 <div bind:this={hostElement} class="toolbar-host" class:compact class:vertical class:left={placement === 'left'} class:right={placement === 'right'} class:collapsed={!expanded} class:concealed={session.mode === 'hidden'} style:--popup-extent={popupExtent ? `${popupExtent}px` : undefined} onfocusin={() => focused = true} onfocusout={event => { focused = event.currentTarget.contains(event.relatedTarget as Node); focusMoved(event.relatedTarget as Element | null); }}>
   <button class="pill" tabindex="-1" aria-hidden={expanded} title={t('Show toolbar')} onclick={() => { near = true; expanded = true; }} onpointerenter={() => near = true}></button>
   {#if errors.message}
