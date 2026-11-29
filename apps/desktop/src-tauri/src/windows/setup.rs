@@ -304,12 +304,15 @@ pub(crate) fn sync_overlays(app: &tauri::AppHandle) -> Result<()> {
     }
     Ok(())
 }
+/// Serializes building the drawing windows and the toolbar, so two builders never race for one label.
+static BUILDING_SURFACES: Mutex<()> = Mutex::new(());
 /// Building a window on the main thread deadlocks on Windows, so drawing windows
 /// for new displays are built on another thread and join on the main thread.
 fn add_overlays(app: tauri::AppHandle, missing: Vec<(usize, Monitor)>) {
-    static BUILDING: Mutex<()> = Mutex::new(());
     std::thread::spawn(move || {
-        let _building = BUILDING.lock().unwrap_or_else(PoisonError::into_inner);
+        let _building = BUILDING_SURFACES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         for (index, monitor) in missing {
             let surface = Surface::Overlay(index);
             if surface.window(&app).is_some() {
@@ -348,6 +351,138 @@ fn join_overlay(
     // A capture that started meanwhile owns the active surface.
     if snapshot(app).mode == Mode::Draw {
         select_cursor_monitor(app);
+        position_toolbar(app)?;
+    }
+    apply_windows(app)?;
+    focus_drawing(app);
+    Ok(())
+}
+
+/// Drawing windows and the toolbar that have been on screen since they were built.
+#[cfg(target_os = "macos")]
+static SHOWN: Mutex<Vec<Surface>> = Mutex::new(Vec::new());
+#[cfg(target_os = "macos")]
+static REPLACEMENT_SCHEDULED: AtomicBool = AtomicBool::new(false);
+/// Long enough for the webview that asked to hide to receive its reply first.
+#[cfg(target_os = "macos")]
+const REPLACEMENT_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Records that `surface` is on screen, so that hiding Glassboard replaces its webview.
+pub(crate) fn note_shown(surface: Surface) {
+    #[cfg(target_os = "macos")]
+    {
+        let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        if !shown.contains(&surface) {
+            shown.push(surface);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = surface;
+}
+
+/// WebKit never finishes making the layer buffers of a page that was shown and then hidden
+/// volatile. It retries every 200 ms for as long as the window stays hidden, which wakes the
+/// web content and GPU processes about 20 times a second and keeps the buffers in memory. A
+/// page that was never shown has no such buffers, so a moment after Glassboard hides, each
+/// shown drawing window and the toolbar are swapped for fresh hidden ones.
+pub(crate) fn replace_shown_windows(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let idle = |app: &tauri::AppHandle| {
+            let state = snapshot(app);
+            state.mode == Mode::Hidden && state.capture.is_none()
+        };
+        if !idle(app)
+            || SHOWN
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_empty()
+            || REPLACEMENT_SCHEDULED.swap(true, SeqCst)
+        {
+            return;
+        }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(REPLACEMENT_DELAY);
+            let handle = app.clone();
+            let posted = app.run_on_main_thread(move || {
+                REPLACEMENT_SCHEDULED.store(false, SeqCst);
+                // Shown again meanwhile: the next hide replaces them.
+                if !idle(&handle) {
+                    return;
+                }
+                let shown =
+                    std::mem::take(&mut *SHOWN.lock().unwrap_or_else(PoisonError::into_inner));
+                for surface in shown {
+                    // Gone with its display, or not rebuilt yet.
+                    let Some(window) = surface.window(&handle) else {
+                        continue;
+                    };
+                    match window.destroy() {
+                        Ok(()) => rebuild(handle.clone(), surface),
+                        Err(error) => report(&handle, error),
+                    }
+                }
+            });
+            if posted.is_err() {
+                REPLACEMENT_SCHEDULED.store(false, SeqCst);
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+#[cfg(target_os = "macos")]
+fn rebuild(app: tauri::AppHandle, surface: Surface) {
+    std::thread::spawn(move || {
+        let _building = BUILDING_SURFACES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        // `destroy` takes effect on a later turn of the event loop. A window still
+        // present after that was built for a display change, so it stays.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while surface.window(&app).is_some() {
+            if std::time::Instant::now() >= deadline {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let mut builder = window_builder(&app, surface);
+        if let Some((width, height)) = surface.size() {
+            builder = builder.inner_size(width, height);
+        }
+        let handle = app.clone();
+        let built = builder.build().and_then(|window| {
+            app.run_on_main_thread(move || {
+                if let Err(error) = rejoin(&handle, &window, surface) {
+                    report(&handle, error);
+                }
+            })
+        });
+        if let Err(error) = built {
+            report(&app, error);
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn rejoin(app: &tauri::AppHandle, window: &tauri::WebviewWindow, surface: Surface) -> Result<()> {
+    if let Surface::Overlay(index) = surface {
+        let live = index < app.state::<LiveOverlays>().0.load(SeqCst);
+        // The display went away while this window was being built.
+        let Some(monitor) = live
+            .then(|| app.available_monitors())
+            .transpose()?
+            .and_then(|monitors| monitors.into_iter().nth(index))
+        else {
+            return Ok(window.destroy()?);
+        };
+        place_overlay(window, &monitor)?;
+    }
+    configure_overlay(window, surface)?;
+    // Drawing started again while this window was being built.
+    if snapshot(app).mode == Mode::Draw {
         position_toolbar(app)?;
     }
     apply_windows(app)?;

@@ -145,6 +145,15 @@ fn main() {
         .build(tauri::generate_context!());
     let app = app.unwrap_or_else(|error| startup_error::exit(&error.into()));
     app.run(|app, event| {
+        // Quitting and restarting give an exit code. Without one, the last window closed,
+        // which happens for a moment while hidden webviews are replaced.
+        if let tauri::RunEvent::ExitRequested {
+            code: None, api, ..
+        } = &event
+        {
+            api.prevent_exit();
+            return;
+        }
         if matches!(
             event,
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit

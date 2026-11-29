@@ -82,6 +82,12 @@ impl Rect {
             && x < self.x + self.width + margin
             && y < self.y + self.height + margin
     }
+    /// How far a point is from this rectangle, zero inside it.
+    pub(crate) fn distance(&self, x: f64, y: f64) -> f64 {
+        let dx = (self.x - x).max(x - (self.x + self.width)).max(0.0);
+        let dy = (self.y - y).max(y - (self.y + self.height)).max(0.0);
+        dx.hypot(dy)
+    }
     /// This rectangle in CSS pixels of a webview whose top-left is at `origin`.
     pub(crate) fn in_css(self, origin: PhysicalPosition<i32>, scale: f64) -> Self {
         Self {
@@ -226,6 +232,12 @@ impl TrackingLayout {
             x: (x - self.window.x) / self.scale,
             y: (y - self.window.y) / self.scale,
         })
+    }
+    /// Logical pixels the cursor must travel before `pointer_at` reports it.
+    pub(crate) fn distance_to(&self, x: f64, y: f64, margin: f64) -> f64 {
+        let (x, y) = (x * self.cursor_factor, y * self.cursor_factor);
+        let near = (self.dock.distance(x, y) / self.scale - margin).max(0.0);
+        near.min(self.window.distance(x, y) / self.scale)
     }
 }
 
@@ -482,6 +494,27 @@ mod tests {
         let pointer = tracking.pointer_at(2000.0, 800.0, 20.0).unwrap();
         assert_eq!((pointer.near, pointer.x, pointer.y), (true, 32.0, 52.0));
         assert!(tracking.pointer_at(1000.0, 400.0, 20.0).is_none());
+    }
+    #[test]
+    fn distance_to_is_zero_where_the_pointer_is_reported() {
+        // A 2x display: the dock inside a taller window that has room for a popover.
+        let dock = rect(1000.0, 1800.0, 1560.0, 120.0);
+        let window = rect(1000.0, 1600.0, 1560.0, 320.0);
+        let tracking = TrackingLayout {
+            dock,
+            window,
+            scale: 2.0,
+            cursor_factor: 1.0,
+        };
+        for (x, y) in [(1100.0, 1850.0), (1100.0, 1700.0), (980.0, 1850.0)] {
+            assert!(tracking.pointer_at(x, y, 20.0).is_some());
+            assert_eq!(tracking.distance_to(x, y, 20.0), 0.0);
+        }
+        // 400 physical pixels left of the dock is 200 logical, less the 20 margin.
+        assert_eq!(tracking.distance_to(600.0, 1850.0, 20.0), 180.0);
+        // Above the window, the window edge is nearer than the dock's margin.
+        assert_eq!(tracking.distance_to(1100.0, 1400.0, 20.0), 100.0);
+        assert!(tracking.pointer_at(1100.0, 1400.0, 20.0).is_none());
     }
     #[test]
     fn tao_coordinates_share_points_on_macos_and_pixels_elsewhere() {
