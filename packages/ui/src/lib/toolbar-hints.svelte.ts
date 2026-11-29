@@ -10,6 +10,8 @@ type Options = {
   readonly tooltip: HTMLDivElement | undefined;
   /** An open popup beside the bar; tooltips for its buttons may line up past the bar's end. */
   readonly popup?: HTMLElement | undefined;
+  /** The pointer is crossing buttons on its way into a popup, so passing over them shows nothing. */
+  readonly aiming?: boolean;
 };
 
 /** Shared tooltip state for DOM hover, keyboard focus, and native cursor samples. */
@@ -23,14 +25,18 @@ export function createToolbarHints(options: Options) {
   const hints = new Map<HTMLButtonElement, { enter: () => void; leave: () => void }>();
   let hoveredHint: HTMLButtonElement | null = null;
 
-  function hover(node: HTMLButtonElement | null) {
-    if (hoveredHint === node) return;
+  function hover(node: HTMLButtonElement | null, force = false) {
+    if (hoveredHint === node || (options.aiming && !force)) return;
     if (hoveredHint) hints.get(hoveredHint)?.leave();
     hoveredHint = node;
     if (node) hints.get(node)?.enter();
   }
+  /** Between buttons on the toolbar itself, the last tooltip stays until the pointer reaches another button or leaves. */
+  function between(target: EventTarget | null) {
+    return target instanceof Element && Boolean(options.host?.contains(target)) && !target.closest('button');
+  }
   function blur() {
-    hover(null);
+    hover(null, true);
     dismiss();
   }
 
@@ -82,7 +88,7 @@ export function createToolbarHints(options: Options) {
     const enter = () => hover(node);
     const focus = () => { if (node.matches(':focus-visible')) show(true); };
     const leave = () => { if (pendingTip === node || tip?.node === node) hideSoon(); };
-    const pointerLeave = () => { if (hoveredHint === node) hover(null); };
+    const pointerLeave = (event: PointerEvent) => { if (hoveredHint === node && !between(event.relatedTarget)) hover(null); };
     hints.set(node, { enter: () => show(), leave });
     node.addEventListener('pointerenter', enter);
     node.addEventListener('pointerleave', pointerLeave);
@@ -101,7 +107,7 @@ export function createToolbarHints(options: Options) {
         node.removeEventListener('focus', focus);
         node.removeEventListener('blur', leave);
         node.removeEventListener('click', dismiss);
-        if (hoveredHint === node) hover(null);
+        if (hoveredHint === node) hover(null, true);
         hints.delete(node);
         if (pendingTip === node || tip?.node === node) dismiss();
       },
@@ -133,7 +139,7 @@ export function createToolbarHints(options: Options) {
     keepOpen() { clearTimeout(hideTimer); },
     hoverTarget(target: Element | null) {
       const button = target?.closest('button') as HTMLButtonElement | null;
-      hover(button && hints.has(button) ? button : null);
+      if (!between(target)) hover(button && hints.has(button) ? button : null, true);
       if (target && options.tooltip?.contains(target)) clearTimeout(hideTimer);
     },
   };
