@@ -8,6 +8,7 @@ pub(crate) use setup::{
     capture_window_ready, create_windows, drop_window, ensure_window, mark_setup_complete,
     sync_overlays,
 };
+use setup::{note_shown, replace_shown_windows};
 
 use crate::{
     i18n::{t, Text},
@@ -160,22 +161,25 @@ pub(crate) fn apply_windows(app: &tauri::AppHandle) -> Result<()> {
             capture.hide()?;
         }
     }
-    for (_, window) in live_overlays(app) {
+    for (surface, window) in live_overlays(app) {
         window.set_ignore_cursor_events(state.mode != Mode::Draw)?;
         window.set_focusable(state.mode == Mode::Draw)?;
         if state.mode == Mode::Hidden {
             window.hide()
         } else {
+            note_shown(surface);
             window.show()
         }?;
     }
     if let Some(toolbar) = Surface::Toolbar.window(app) {
         if state.mode != Mode::Hidden {
+            note_shown(Surface::Toolbar);
             toolbar.show()
         } else {
             toolbar.hide()
         }?;
     }
+    replace_shown_windows(app);
     if !state.settings_open || state.capture.is_some() {
         drop_window(app, Surface::Settings)?;
     }
