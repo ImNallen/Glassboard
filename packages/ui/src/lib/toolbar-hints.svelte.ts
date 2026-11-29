@@ -24,9 +24,17 @@ export function createToolbarHints(options: Options) {
   let hideTimer: ReturnType<typeof setTimeout>;
   const hints = new Map<HTMLButtonElement, { enter: () => void; leave: () => void }>();
   let hoveredHint: HTMLButtonElement | null = null;
+  // The hovered button whose tooltip the pointer left, so its tooltip is fading or gone.
+  let faded: HTMLButtonElement | null = null;
 
   function hover(node: HTMLButtonElement | null, force = false) {
-    if (hoveredHint === node || (options.aiming && !force)) return;
+    if (options.aiming && !force) return;
+    if (hoveredHint === node) {
+      // Back on the button from its tooltip: bring the tooltip back.
+      if (node && faded === node) hints.get(node)?.enter();
+      return;
+    }
+    faded = null;
     if (hoveredHint) hints.get(hoveredHint)?.leave();
     hoveredHint = node;
     if (node) hints.get(node)?.enter();
@@ -49,6 +57,7 @@ export function createToolbarHints(options: Options) {
   }
 
   function hideSoon() {
+    faded = hoveredHint;
     clearTimeout(tipTimer);
     pendingTip = null;
     clearTimeout(hideTimer);
@@ -74,6 +83,7 @@ export function createToolbarHints(options: Options) {
   // One shared tooltip lives outside the toolbar's scrolling/clipping container.
   function hint(node: HTMLButtonElement, content: Hint) {
     function show(immediate = false) {
+      faded = null;
       clearTimeout(tipTimer);
       clearTimeout(hideTimer);
       pendingTip = node;

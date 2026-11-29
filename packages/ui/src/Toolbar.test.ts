@@ -169,6 +169,33 @@ it('keeps a tooltip and mirrors hover while native samples cross gaps between bu
   expect(document.querySelector('.pointer-hover')).toBeNull();
 });
 
+it.each(['dom', 'native'] as const)('keeps the tooltip when the pointer returns from it to its button (%s)', async source => {
+  await setup();
+  const tooltip = () => document.querySelector<HTMLElement>('[role="tooltip"]');
+  let hit: Element | null = button('Pen');
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => hit) });
+  const sample = vi.mocked(toolbarPointer).mock.calls[0][0];
+  const pointTo = async (node: Element, from?: Element) => {
+    hit = node;
+    if (source === 'native') { await sample({ near: true, x: 80, y: 40 }); return; }
+    from?.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: node }));
+    node.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    node.dispatchEvent(new PointerEvent('pointerenter'));
+    await tick();
+  };
+  await pointTo(button('Pen'));
+  await vi.advanceTimersByTimeAsync(200);
+  expect(tooltip()?.textContent).toContain('Pen');
+  await pointTo(tooltip()!, button('Pen'));
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()?.textContent).toContain('Pen');
+  // Leaving the tooltip schedules its dismissal; landing back on the button keeps or restores it.
+  tooltip()!.dispatchEvent(new PointerEvent('pointerleave'));
+  await pointTo(button('Pen'), tooltip()!);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(tooltip()?.textContent).toContain('Pen');
+});
+
 it('stays open when pinned, even after the tutorial and with the cursor away', async () => {
   const store = writable<Session>({ ...structuredClone(defaults), mode: 'draw', tutorial: null });
   const current = fromStore(store);
