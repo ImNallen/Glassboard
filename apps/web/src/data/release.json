@@ -1,8 +1,8 @@
 {
-  "version": "0.1.11",
+  "version": "0.1.12",
   "assets": {
-    "macos": "Glassboard_0.1.11_universal.dmg",
-    "windows": "Glassboard_0.1.11_x64-setup.exe",
-    "linux": "Glassboard_0.1.11_amd64.AppImage"
+    "macos": "Glassboard_0.1.12_universal.dmg",
+    "windows": "Glassboard_0.1.12_x64-setup.exe",
+    "linux": "Glassboard_0.1.12_amd64.AppImage"
   }
 }
