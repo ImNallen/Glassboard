@@ -62,4 +62,4 @@ gtk = "0.18"
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm"] }
 # These two must match the versions Tauri's WebView2 handle is built on.
 webview2-com = "0.39"
-windows-core = "0.62"
+windows-core = "0.100"
