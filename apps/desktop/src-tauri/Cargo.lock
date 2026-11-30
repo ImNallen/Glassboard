@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "glassboard"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "arboard",
  "gtk",
