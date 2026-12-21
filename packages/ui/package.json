@@ -30,15 +30,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@lucide/svelte": "^1.90.0",
-    "svelte": "^5.60.2"
+    "@lucide/svelte": "^1.94.0",
+    "svelte": "^5.61.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "jsdom": "^31.2.0",
-    "svelte-check": "^4.7.9",
+    "jsdom": "^31.3.0",
+    "svelte-check": "^4.8.1",
     "typescript": "^5.9.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }

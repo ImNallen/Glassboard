@@ -19,9 +19,9 @@
     "@astrojs/svelte": "^9.1.7",
     "@fontsource-variable/familjen-grotesk": "^5.3.1",
     "@glassboard/ui": "0.1.0",
-    "astro": "^7.5.0",
+    "astro": "^7.5.2",
     "html-to-image": "^1.11.13",
-    "svelte": "^5.60.2"
+    "svelte": "^5.61.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
