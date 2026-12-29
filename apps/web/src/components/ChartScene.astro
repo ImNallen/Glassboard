@@ -1,0 +1,41 @@
+---
+import ToolbarPreview from '@glassboard/ui/ToolbarPreview.svelte';
+
+// A made-up analytics app, 1200 by 700 units. chartMarks() in landing-marks.ts draws over the same space.
+const signups = [410, 440, 430, 490, 520, 560, 300, 330, 590, 640, 660, 720];
+const scale = [800, 600, 400, 200, 0];
+const rows = [['Search', '2,914', '48%'], ['Referral', '1,630', '27%'], ['Direct', '1,546', '25%']];
+const plot = { left: 274, right: 1140, bottom: 450, height: 270 };
+const x = (week: number) => 294 + week * 826 / 11;
+const y = (value: number) => plot.bottom - value / 800 * plot.height;
+const line = signups.map((value, week) => `${x(week).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
+---
+
+<div class="scene" role="img" aria-label="A signups chart with the two weeks where signups fell circled, an arrow and the words “signup form broke here”, and the Referral row highlighted.">
+  <div class="stage">
+    <svg class="mock" viewBox="0 0 1200 700" aria-hidden="true">
+      <circle class="screen-line" cx="25.5" cy="24.5" r="5.5" /><circle class="screen-line" cx="44.5" cy="24.5" r="5.5" /><circle class="screen-line" cx="63.5" cy="24.5" r="5.5" />
+      <g font-size="15">
+        {['Overview', 'Signups', 'Retention', 'Revenue'].map((name, i) => <text class={name === 'Signups' ? 'strong' : 'quiet'} x="28" y={98 + i * 36}>{name}</text>)}
+      </g>
+      <path class="card" d="M190.5 701V64.5a14 14 0 0 1 14-14H1201V701Z" />
+      <text class="strong" x="230" y="109" font-size="26">Signups</text>
+      <text class="quiet" x="230" y="134" font-size="15">Last 12 weeks</text>
+      <g font-size="13">
+        {scale.map(value => <><path class="rule" d={`M${plot.left} ${y(value) + .5}H${plot.right}`} /><text class="quiet" x="230" y={y(value) + 5}>{value}</text></>)}
+        {signups.map((_, week) => <text class="quiet" x={x(week)} y="477" text-anchor="middle">W{week + 1}</text>)}
+      </g>
+      <polyline class="series" points={line} />
+      <g font-size="15">
+        {rows.map(([name, count, share], i) => <>
+          <path class="rule" d={`M230 ${512.5 + i * 44}H1140`} />
+          <text class="plain" x="230" y={539 + i * 44}>{name}</text>
+          <text class="quiet" x="980" y={539 + i * 44} text-anchor="end">{count}</text>
+          <text class="quiet" x="1140" y={539 + i * 44} text-anchor="end">{share}</text>
+        </>)}
+      </g>
+    </svg>
+    <canvas data-marks="chart" aria-hidden="true"></canvas>
+  </div>
+  <div class="scene-toolbar"><ToolbarPreview compact /></div>
+</div>

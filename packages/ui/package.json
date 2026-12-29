@@ -15,6 +15,7 @@
     "./i18n": "./src/lib/i18n.svelte.ts",
     "./Overlay.svelte": "./src/Overlay.svelte",
     "./Toolbar.svelte": "./src/Toolbar.svelte",
+    "./ToolbarPreview.svelte": "./src/ToolbarPreview.svelte",
     "./Logo.svelte": "./src/Logo.svelte",
     "./GitHubIcon.svelte": "./src/GitHubIcon.svelte",
     "./toolbar.css": "./src/toolbar.css",
