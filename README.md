@@ -47,9 +47,10 @@ Press **Cmd+Shift+A** on macOS or **Ctrl+Shift+A** on Windows or Linux to start 
 While drawing, use **Cmd+S** or **Ctrl+S** to capture a region, then **Cmd+C** or
 **Ctrl+C** to copy it.
 
-See the [installation guide](https://glassboard.dev/install/) for screenshot
-permissions and first-use instructions, or browse the
-[GitHub releases](https://github.com/ImNallen/Glassboard/releases).
+The first time you capture a screenshot, macOS asks for Screen Recording permission.
+Allow Glassboard in **System Settings → Privacy & Security → Screen Recording**, which
+some macOS versions call **Screen & System Audio Recording**, and restart Glassboard if
+macOS asks you to. Captures stay on your computer, and no video or audio is recorded.
 
 ## Features
 

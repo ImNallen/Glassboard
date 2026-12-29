@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectDesktopPlatform } from '../src/lib/platform-downloads.mjs';
+import { detectDesktopPlatform, recommendDownload } from '../src/lib/platform-downloads.mjs';
 
 test('recommends each desktop from low-entropy platform hints', () => {
   for (const [platform, expected] of [['macOS', 'macos'], ['Windows', 'windows'], ['Linux', 'linux']]) {
@@ -49,4 +49,16 @@ test('does not contradict unsupported hints or guess unknown systems', () => {
   }
   assert.equal(detectDesktopPlatform({ userAgent: 'Unknown browser', platform: 'FreeBSD' }), null);
   assert.equal(detectDesktopPlatform({}), null);
+});
+
+test('names the installer for this computer and mentions the others', () => {
+  const all = ['macos', 'windows', 'linux'];
+  assert.deepEqual(recommendDownload('macos', all), { label: 'Download for macOS', note: 'Free and open source. Also for Windows and Linux.' });
+  assert.deepEqual(recommendDownload('windows', ['macos', 'windows']), { label: 'Download for Windows', note: 'Free and open source. Also for macOS.' });
+  assert.match(recommendDownload('linux', all).note, /experimental and needs an X11 session\. Also for macOS and Windows\.$/);
+});
+
+test('recommends nothing without an installer for the platform', () => {
+  assert.equal(recommendDownload('linux', ['macos', 'windows']), null);
+  assert.equal(recommendDownload(null, ['macos', 'windows']), null);
 });
