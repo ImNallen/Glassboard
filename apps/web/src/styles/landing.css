@@ -117,6 +117,7 @@ body { position: relative; }
 .heading.privacy h2 { max-width: calc(var(--column) * .55); font-size: clamp(28px, 3.1vw, var(--column) * .0333); line-height: 1.2; letter-spacing: -.03em; }
 
 .get { padding-bottom: 110px; scroll-margin-top: 48px; }
+.get > p { max-width: 42em; margin-top: 22px; }
 .get ul { margin: 48px 0 0; padding: 0; list-style: none; }
 .get li { display: grid; grid-template-columns: 200px 1fr auto; align-items: center; gap: 32px; padding-block: 26px; border-top: 1px solid var(--line); }
 .get li p:first-child { color: var(--fg); }
