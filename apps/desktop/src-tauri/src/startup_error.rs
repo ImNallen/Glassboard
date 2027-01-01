@@ -33,9 +33,8 @@ fn show_native(title: &str, details: &str) {
     alert.setMessageText(&NSString::from_str(title));
     alert.setInformativeText(&NSString::from_str(details));
     // A menu-bar app is not activated on launch, so the alert would open
-    // behind the frontmost app. `activate` needs macOS 14; this supports 12.
-    #[allow(deprecated)]
-    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+    // behind the frontmost app.
+    NSApplication::sharedApplication(mtm).activate();
     alert.runModal();
 }
 

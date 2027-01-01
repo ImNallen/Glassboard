@@ -1,5 +1,4 @@
 use crate::i18n::t;
-use objc2::runtime::AnyClass;
 use objc2_foundation::{NSString, NSURL};
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 use plist::{Dictionary, Value};
@@ -90,11 +89,8 @@ impl LoginItem {
 
 /// Whether the user switched the agent off under System Settings > General >
 /// Login Items & Extensions. macOS remembers that choice across removing and
-/// rewriting the file, and only macOS 13 and later ask.
+/// rewriting the file.
 pub(crate) fn approved(agent: &Path) -> bool {
-    if AnyClass::get(c"SMAppService").is_none() {
-        return true;
-    }
     let url = NSURL::fileURLWithPath(&NSString::from_str(&agent.to_string_lossy()));
     let status = unsafe { SMAppService::statusForLegacyURL(&url) };
     status != SMAppServiceStatus::RequiresApproval

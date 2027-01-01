@@ -21,7 +21,7 @@ install only when you choose to restart.
 ## Download and install
 
 Download Glassboard for **macOS**, **Windows**, or **Linux** at [glassboard.dev](https://glassboard.dev).
-The macOS download supports Apple silicon and Intel. The Windows installer and the
+The macOS download needs macOS 14 or newer and supports Apple silicon and Intel. The Windows installer and the
 Linux AppImage are for 64-bit Intel and AMD PCs.
 
 - **macOS:** open the DMG, drag Glassboard into Applications, then open it from Applications.

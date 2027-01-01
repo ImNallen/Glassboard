@@ -10,7 +10,7 @@
     "homepage": "https://glassboard.dev", "category": "Productivity",
     "shortDescription": "Draw on your screen, then get back to work.",
     "longDescription": "Glassboard is a small, local annotation tool. Press a shortcut to draw over any app, or capture and annotate a screenshot and copy it to the clipboard.",
-    "macOS": { "minimumSystemVersion": "12.0" }
+    "macOS": { "minimumSystemVersion": "14.0" }
   },
   "plugins": {
     "updater": {
