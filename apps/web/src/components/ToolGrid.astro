@@ -1,0 +1,22 @@
+---
+import { TOOL_SHORTCUTS, keybinding } from '@glassboard/ui/shortcuts';
+import Keys from './Keys.astro';
+
+const tools = [...TOOL_SHORTCUTS, { id: 'screenshot', name: 'Screenshot', shortcut: keybinding(undefined, 'capture') }];
+---
+
+<ul class="tools">
+  {tools.map(({ id, name, shortcut }) => (
+    <li>
+      <div class="example" aria-hidden="true">
+        {id === 'highlighter' && <svg class="mock" viewBox="0 0 272 180"><text class="plain" x="132" y="99" font-size="24" text-anchor="middle">the line that matters</text></svg>}
+        {id === 'eraser' && <svg class="mock" viewBox="0 0 272 180"><circle class="outline" cx="131" cy="90" r="19" /></svg>}
+        {id === 'screenshot'
+          ? <svg class="mock" viewBox="0 0 272 180"><rect class="screen-fill" x="4" y="32" width="216" height="116" /><path class="corners" d="M34 32H4v30M190 32h30v30M34 148H4v-30M190 148h30v-30" /></svg>
+          : <canvas data-marks="tool" data-tool={id}></canvas>}
+      </div>
+      <h3>{name}</h3>
+      <Keys shortcut={shortcut} />
+    </li>
+  ))}
+</ul>

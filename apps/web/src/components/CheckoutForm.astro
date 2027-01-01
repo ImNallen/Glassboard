@@ -1,0 +1,22 @@
+---
+/** A checkout form with two numbered marks on it, drawn 360 units square and scaled to `size`. */
+interface Props { x: number; y: number; size: number }
+const { x, y, size } = Astro.props;
+const lines = [['Desk lamp', '$38.00', 'quiet'], ['Shipping', '$10.00', 'quiet'], ['Total', '$48.00', 'strong']];
+---
+
+<g transform={`translate(${x} ${y}) scale(${size / 360})`} font-size="14.5">
+  <text class="strong" x="28" y="47" font-size="22">Checkout</text>
+  <text class="quiet" x="28" y="87" font-size="13">Email</text>
+  <rect class="invalid" x="28.5" y="99.5" width="303" height="43" rx="8" />
+  <text class="plain" x="41" y="126">sam+shop@example.com</text>
+  <text class="invalid-text" x="28" y="163" font-size="13">Enter a valid email</text>
+  {lines.map(([name, price, tone], i) => <><text class={tone} x="28" y={205 + i * 30}>{name}</text><text class={tone} x="332" y={205 + i * 30} text-anchor="end">{price}</text></>)}
+  <rect class="pay" x="28" y="288" width="304" height="44" rx="8" />
+  <text class="pay-text" x="180" y="315" text-anchor="middle">Pay $84.00</text>
+  <rect x="120" y="291" width="120" height="38" rx="8" fill="none" stroke="#f2c85b" stroke-width="4" />
+  <g font-size="18" font-weight="700" text-anchor="middle">
+    <circle cx="326" cy="99" r="17" fill="#f46b78" /><text x="326" y="105.5" fill="#fff">1</text>
+    <circle cx="244" cy="291" r="17" fill="#f2c85b" /><text x="244" y="297.5" fill="#101413">2</text>
+  </g>
+</g>

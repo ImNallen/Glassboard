@@ -1,0 +1,34 @@
+---
+import CheckoutForm from './CheckoutForm.astro';
+---
+
+<svg class="mock story-capture" viewBox="0 0 420 560" role="img" aria-label="A screenshot being taken of a checkout form. Mark 1 is on an email address wrongly reported as invalid. Mark 2 is on a Pay $84.00 button under a total of $48.00.">
+  <rect class="screen-fill" width="420" height="560" />
+  {[[28, 28, 120, 12], [320, 28, 72, 12], [28, 510, 364, 10], [28, 532, 260, 10], [300, 532, 80, 10]].map(([x, y, width, height]) => <rect class="screen-line" x={x} y={y} width={width} height={height} rx={height / 2} />)}
+  <rect width="420" height="560" fill="#0f1413" fill-opacity=".62" />
+  <rect class="card" x="30" y="120" width="360" height="360" />
+  <CheckoutForm x={30} y={120} size={360} />
+  <rect x="29" y="119" width="362" height="362" fill="none" stroke="#a3e9d1" stroke-width="2" />
+  <g transform="translate(132 68)" fill="#143d33">
+    <rect width="156" height="34" rx="8" fill="#a3e9d1" />
+    <path d="M14.5 13.5h9v9h-9zM11.5 19.5v-9h9" fill="none" stroke="#143d33" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="33" y="21.5" font-size="12" font-weight="600">Copy &amp; close</text>
+    <rect x="117" y="7" width="29" height="20" rx="4" fill-opacity=".12" />
+    <text class="for-mac" x="131.5" y="21" font-size="11" font-weight="500" text-anchor="middle">⌘C</text>
+    <text class="for-pc" x="131.5" y="21" font-size="9.5" font-weight="500" text-anchor="middle">Ctrl C</text>
+  </g>
+</svg>
+<svg class="mock story-chat" viewBox="0 0 330 560" role="img" aria-label="The screenshot pasted into a chat with the message: 1. This email is valid. 2. The button should match the total. The agent replies: Fixed both. The email check rejected plus signs, and the button was reading an old cart.">
+  <rect class="screen-fill" width="330" height="560" />
+  <rect class="card" x="30.5" y="66.5" width="279" height="335" rx="14" />
+  <CheckoutForm x={43} y={81} size={256} />
+  <g class="plain" font-size="13.8">
+    <text x="43" y="362">1. This email is valid.</text>
+    <text x="43" y="382">2. The button should match the total.</text>
+    <text x="20" y="433">Fixed both. The email check rejected plus</text>
+    <text x="20" y="453">signs, and the button was reading an old</text>
+    <text x="20" y="473">cart.</text>
+  </g>
+  <rect class="card" x="20.5" y="494.5" width="289" height="45" rx="10" />
+  <text class="quiet" x="35" y="522" font-size="13.8">Paste a capture</text>
+</svg>
