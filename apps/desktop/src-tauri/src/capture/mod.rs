@@ -33,8 +33,6 @@ fn check_permission() -> Result<()> {
         fn CGPreflightScreenCaptureAccess() -> bool;
         fn CGRequestScreenCaptureAccess() -> bool;
     }
-    // CoreGraphics can return wallpaper without app content when permission is denied.
-    // Request the OS permission before capturing so that result cannot look like success.
     if unsafe { CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() } {
         Ok(())
     } else {

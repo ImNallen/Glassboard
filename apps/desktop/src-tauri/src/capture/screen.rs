@@ -8,8 +8,8 @@ pub(crate) fn capture(
 ) -> Result<image::RgbaImage> {
     #[cfg(target_os = "macos")]
     {
-        let _ = (app, point);
-        macos::capture(position, size)
+        let _ = (app, point, size);
+        macos::capture(position)
             .map_err(|detail| t!("Could not capture the screen: {detail}", detail = detail))
     }
     #[cfg(target_os = "linux")]
@@ -173,21 +173,21 @@ mod x11 {
     }
 }
 
-// Use the same CoreGraphics backend as XCap, with an explicit window list.
 // Exclusion applies only to this screenshot; annotations remain visible in
-// other apps' screen sharing. Retain support for macOS versions before SCK.
+// other apps' screen sharing.
 #[cfg(target_os = "macos")]
-#[allow(deprecated)]
 mod macos {
     type Result<T> = std::result::Result<T, String>;
-    use objc2_core_foundation::{
-        CFArray, CFDictionary, CFNumber, CFNumberType, CFString, CGPoint, CGRect, CGSize,
+    use block2::RcBlock;
+    use objc2::{rc::Retained, AnyThread};
+    use objc2_core_graphics::{CGDataProvider, CGImage};
+    use objc2_foundation::{NSArray, NSError};
+    use objc2_screen_capture_kit::{
+        SCContentFilter, SCScreenshotManager, SCShareableContent, SCStreamConfiguration,
     };
-    use objc2_core_graphics::{
-        kCGWindowNumber, kCGWindowOwnerPID, CGDataProvider, CGImage, CGWindowImageOption,
-        CGWindowListCopyWindowInfo, CGWindowListCreateImageFromArray, CGWindowListOption,
-    };
-    use std::ffi::c_void;
+    use std::{ffi::c_void, sync::mpsc, time::Duration};
+
+    const TIMEOUT: Duration = Duration::from_secs(5);
 
     // ABI from Accelerate/vImage_Types.h (macOS arm64 and x86_64).
     #[repr(C)]
@@ -207,68 +207,86 @@ mod macos {
         ) -> isize;
     }
 
-    fn number(dictionary: &CFDictionary, key: &CFString) -> Result<u32> {
-        // CGWindowListCopyWindowInfo documents these dictionary values as CFNumbers.
-        let value = unsafe { dictionary.value((key as *const CFString).cast()) };
-        if value.is_null() {
-            return Err("Could not read the capture window list".into());
-        }
-        let mut number: i64 = 0;
-        let read = unsafe {
-            (&*value.cast::<CFNumber>())
-                .value(CFNumberType::SInt64Type, (&mut number as *mut i64).cast())
-        };
-        if !read {
-            return Err("Could not read a capture window ID".into());
-        }
-        u32::try_from(number).map_err(|error| error.to_string())
+    fn failure(error: *mut NSError) -> String {
+        unsafe { error.as_ref() }.map_or_else(
+            || "ScreenCaptureKit returned nothing".into(),
+            |error| error.localizedDescription().to_string(),
+        )
     }
 
-    pub(super) fn capture(position: (i32, i32), size: (u32, u32)) -> Result<image::RgbaImage> {
-        let windows = CGWindowListCopyWindowInfo(CGWindowListOption::OptionOnScreenOnly, 0)
-            .ok_or("Could not list the screen's windows")?;
-        let mut included: Vec<*const c_void> = Vec::new();
-        for index in 0..windows.count() {
-            // The retained array contains CFDictionary objects in front-to-back order.
-            let dictionary = unsafe { &*windows.value_at_index(index).cast::<CFDictionary>() };
-            if number(dictionary, unsafe { kCGWindowOwnerPID })? != std::process::id() {
-                let id = number(dictionary, unsafe { kCGWindowNumber })?;
-                // This API expects integer window IDs encoded as pointer values,
-                // not CFNumber objects. Null callbacks prevent retain/release.
-                included.push(id as usize as *const c_void);
-            }
-        }
-        let window_array = unsafe {
-            CFArray::new(
-                None,
-                included.as_mut_ptr(),
-                included.len() as isize,
-                std::ptr::null(),
-            )
-        }
-        .ok_or("Could not create the capture window list")?;
-        let bounds = CGRect::new(
-            CGPoint::new(position.0 as f64, position.1 as f64),
-            CGSize::new(size.0 as f64, size.1 as f64),
+    fn shareable_content() -> Result<Retained<SCShareableContent>> {
+        let (send, receive) = mpsc::channel();
+        let handler = RcBlock::new(
+            move |content: *mut SCShareableContent, error: *mut NSError| {
+                let content = unsafe { Retained::retain(content) };
+                let _ = send.send(content.ok_or_else(|| failure(error)));
+            },
         );
-        let image = unsafe {
-            CGWindowListCreateImageFromArray(bounds, &window_array, CGWindowImageOption::Default)
+        unsafe { SCShareableContent::getShareableContentWithCompletionHandler(&handler) };
+        receive
+            .recv_timeout(TIMEOUT)
+            .map_err(|error| error.to_string())?
+    }
+
+    pub(super) fn capture(position: (i32, i32)) -> Result<image::RgbaImage> {
+        let content = shareable_content()?;
+        let display = unsafe { content.displays() }
+            .iter()
+            .find(|display| {
+                let origin = unsafe { display.frame() }.origin;
+                (origin.x as i32, origin.y as i32) == position
+            })
+            .ok_or("The display is not available to ScreenCaptureKit")?;
+        let own: Vec<_> = unsafe { content.applications() }
+            .iter()
+            .filter(|app| unsafe { app.processID() } as u32 == std::process::id())
+            .collect();
+        let (send, receive) = mpsc::channel();
+        let handler = RcBlock::new(move |image: *mut CGImage, error: *mut NSError| {
+            let image = unsafe { image.as_ref() };
+            let _ = send.send(image.ok_or_else(|| failure(error)).and_then(rgba_image));
+        });
+        unsafe {
+            let filter = SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
+                SCContentFilter::alloc(),
+                &display,
+                &NSArray::from_retained_slice(&own),
+                &NSArray::new(),
+            );
+            let size = filter.contentRect().size;
+            let scale = f64::from(filter.pointPixelScale());
+            let configuration = SCStreamConfiguration::new();
+            configuration.setWidth((size.width * scale) as usize);
+            configuration.setHeight((size.height * scale) as usize);
+            configuration.setShowsCursor(false);
+            // On by default, and despite its name it strips window shadows from
+            // display captures too.
+            configuration.setIgnoreShadowsSingleWindow(false);
+            SCScreenshotManager::captureImageWithFilter_configuration_completionHandler(
+                &filter,
+                &configuration,
+                Some(&handler),
+            );
         }
-        .ok_or("CoreGraphics returned no image")?;
-        let width = CGImage::width(Some(&image));
-        let height = CGImage::height(Some(&image));
-        if CGImage::bits_per_pixel(Some(&image)) != 32
-            || CGImage::bits_per_component(Some(&image)) != 8
+        receive
+            .recv_timeout(TIMEOUT)
+            .map_err(|error| error.to_string())?
+    }
+
+    fn rgba_image(image: &CGImage) -> Result<image::RgbaImage> {
+        let width = CGImage::width(Some(image));
+        let height = CGImage::height(Some(image));
+        if CGImage::bits_per_pixel(Some(image)) != 32
+            || CGImage::bits_per_component(Some(image)) != 8
         {
             return Err("The screen returned an unsupported pixel format".into());
         }
-        let provider =
-            CGImage::data_provider(Some(&image)).ok_or("The screenshot has no pixels")?;
+        let provider = CGImage::data_provider(Some(image)).ok_or("The screenshot has no pixels")?;
         let data =
             CGDataProvider::data(Some(&provider)).ok_or("Could not read the screenshot pixels")?;
         // This copied CFData is immutable and stays retained through conversion.
         let bytes = unsafe { data.as_bytes_unchecked() };
-        bgra_image(bytes, width, height, CGImage::bytes_per_row(Some(&image)))
+        bgra_image(bytes, width, height, CGImage::bytes_per_row(Some(image)))
     }
 
     fn bgra_image(
