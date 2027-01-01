@@ -1,9 +1,16 @@
 ---
 import '@fontsource-variable/familjen-grotesk';
 import '../styles/global.css';
-import TryIt from '../components/TryIt.svelte';
-import Showcase from '../components/Showcase.svelte';
+import '@glassboard/ui/toolbar.css';
+import '../styles/landing.css';
 import GitHubIcon from '@glassboard/ui/GitHubIcon.svelte';
+import ToolbarPreview from '@glassboard/ui/ToolbarPreview.svelte';
+import { DEFAULT_SHORTCUT } from '@glassboard/ui/shortcuts';
+import CaptureStory from '../components/CaptureStory.astro';
+import ChartScene from '../components/ChartScene.astro';
+import Keys from '../components/Keys.astro';
+import ToolGrid from '../components/ToolGrid.astro';
+import TryIt from '../components/TryIt.svelte';
 import appIcon from '../../../../assets/brand/app-icon.svg';
 import { release } from '../lib/release.mjs';
 
@@ -13,6 +20,11 @@ const linuxAvailable = release.downloads.some(download => download.platform === 
 const description = `Draw over any app, or capture and annotate a screenshot to share. Glassboard is a small, local annotation tool for ${linuxAvailable ? 'macOS, Windows, and experimental Linux X11 desktops' : 'macOS and Windows'}.`;
 const repo = 'https://github.com/ImNallen/Glassboard';
 const base = import.meta.env.BASE_URL;
+const details = {
+  macos: { name: 'macOS', systems: 'Apple silicon and Intel', note: 'Signed with a Developer ID and notarized by Apple.' },
+  windows: { name: 'Windows', systems: '64-bit Intel and AMD', note: 'The installer is unsigned for now, so Windows may show an “Unknown publisher” warning.' },
+  linux: { name: 'Linux', systems: '64-bit Intel and AMD, X11 sessions', note: 'Experimental. Make the file executable before you open it. Needs a compositor and a system tray.' },
+};
 ---
 
 <html lang="en">
@@ -30,58 +42,125 @@ const base = import.meta.env.BASE_URL;
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="icon" href={`${base}favicon.ico`} sizes="any" />
     <link rel="canonical" href={Astro.url} />
+    <script is:inline>if (!/mac|iphone|ipad/i.test(navigator.platform)) document.documentElement.dataset.keys = 'pc';</script>
     <title>{title}: {tagline}</title>
   </head>
   <body>
     <header class="wrap top landing-top">
       <a class="brand" href={base}><img src={appIcon.src} width="28" height="28" alt="" />Glassboard</a>
       <nav aria-label="Site">
-        <a href={release.notesUrl} title={`Version ${release.version}`}>Release notes</a>
-        <a href={`${base}install/`}>Installation</a>
+        <a class="wide" href={release.notesUrl} title={`Version ${release.version}`}>Release notes</a>
         <a href={repo}><GitHubIcon size={18} />GitHub</a>
       </nav>
     </header>
 
-    <main class="wrap hero">
-      <div class="row">
-        <div class="intro">
-          <p class="eyebrow">{linuxAvailable ? 'For macOS, Windows & Linux X11' : 'For macOS & Windows'}</p>
-          <h1><span>Draw on your screen.</span> <span>Then get back to work.</span></h1>
-          <p class="lede">Point things out over any app, or annotate a screenshot and copy it into a chat.</p>
-          <div class="actions" id="downloads">
-            {release.downloads.map(download => (
-              <div class="download" data-platform={download.platform}>
-                <a class="button primary" href={download.url}>Download for {download.label}</a>
-                <span>{download.architecture} · {download.format}</span>
-              </div>
-            ))}
-            <div class="demo desktop-demo">
-              <button class="button try-button" type="button" data-glassboard-try>Try Glassboard <span aria-hidden="true">→</span></button>
-              <span>Try it on this page</span>
-            </div>
+    <main>
+      <section class="hero" data-hero>
+        <canvas class="hero-dither" data-dither aria-hidden="true"></canvas>
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="wrap intro">
+          <h1 data-dither-clear>
+            <span class="sentence"><span>Draw on</span> <span>your <span data-mark="circle">screen.</span></span></span>
+            <span class="sentence"><span>Then get</span> <span>back to work.</span></span>
+          </h1>
+          <p class="lede" data-dither-clear>Press a shortcut and <span data-mark="highlight">point at anything</span>, in any app. Press it again and the marks are gone.</p>
+          <div class="actions" data-dither-clear>
+            <a class="button primary" href="#download" data-download>Choose a download</a>
+            <button class="button try-button" type="button" data-glassboard-try data-mark="try">Try it on this page</button>
+            <span class="note-anchor" data-mark="note" aria-hidden="true"></span>
           </div>
-          <button class="source-link download-toggle" type="button" aria-expanded="false" aria-controls="downloads" hidden>Show all downloads</button>
+          <p class="small" data-dither-clear data-download-note>Free and open source, for {linuxAvailable ? 'macOS, Windows and Linux' : 'macOS and Windows'}.</p>
         </div>
-        <div class="screen" aria-hidden="true">
-          <div class="bar"><span></span><span></span><span></span></div>
-          <div class="body">
-            <div class="rail"><i></i><i></i><i></i><i></i></div>
-            <i class="line title"></i>
-            <i class="line l1"></i>
-            <i class="line l2"></i>
-            <div class="card"><i></i><i></i><i></i></div>
-            <i class="line l3"></i>
-            <i class="line l4"></i>
+        <!-- The demo opens the real toolbar here, so clicking its picture starts it too. The button above is the accessible way in. -->
+        <div class="hero-toolbar full" data-glassboard-try><ToolbarPreview /></div>
+        <div class="hero-toolbar small-screen"><ToolbarPreview compact /></div>
+        <canvas class="hero-marks" data-marks="hero" aria-hidden="true"></canvas>
+      </section>
+
+      <section class="wrap point">
+        <div class="heading">
+          <h2>Point at it instead of describing it</h2>
+          <p>Mark the exact thing you mean while you talk, and nobody has to hunt for “the third row, no, lower.” On a call, share your whole screen so everyone sees the marks.</p>
+        </div>
+        <ChartScene />
+      </section>
+
+      <section class="wrap story">
+        <div class="copy">
+          <h2>Show your coding agent what you mean</h2>
+          <p>Select part of the screen, mark it up and copy it. Paste the picture into a chat or a coding agent. Nothing is saved to disk.</p>
+        </div>
+        <CaptureStory />
+      </section>
+
+      <section class="wrap keyboard">
+        <div class="heading">
+          <h2>Every tool has a key</h2>
+          <p>Colors are 1 to 8 and sizes are [ and ]. Hold Shift for straight arrows and true circles. <span class="for-mac">Use Ctrl on Windows and Linux, or change</span><span class="for-pc">Use ⌘ on a Mac, or change</span> any shortcut in settings.</p>
+        </div>
+        <ToolGrid />
+      </section>
+
+      <section class="band">
+        <div class="wrap">
+          <Keys shortcut={DEFAULT_SHORTCUT} />
+          <div>
+            <h2>The same shortcut clears it all</h2>
+            <p>Leave annotation mode and every display is clean again, so you never start on top of yesterday’s arrows. Or set marks to fade by themselves after 3, 5 or 10 seconds.</p>
           </div>
-          <Showcase client:only="svelte" />
         </div>
+      </section>
+
+      <div class="closing">
+        <section class="wrap heading privacy">
+          <h2>No account, no server, no recording. Your drawings and captures never leave your computer.</h2>
+          <p>Glassboard goes online only to check GitHub for updates once a day and to download them. The code is <a href={repo}>open under the MIT license</a>, so you can check.</p>
+        </section>
+
+        <section class="wrap get" id="download">
+          <h2>Get Glassboard</h2>
+          <ul>
+            {release.downloads.map(({ platform, format, url }) => {
+              const { name, systems, note } = details[platform];
+              return (
+                <li>
+                  <h3>{name}</h3>
+                  <div><p>{systems}</p><p class="small">{note}</p></div>
+                  <a class="button primary" href={url} data-platform={platform} aria-label={`Download ${format} for ${name}`}>Download {format}</a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
     </main>
 
+    <footer>
+      <div class="wrap">
+        <a class="brand" href={base}><img src={appIcon.src} width="28" height="28" alt="" />Glassboard</a>
+        <nav aria-label="Footer">
+          <a href={release.notesUrl}>Release notes</a>
+          <a href={repo}>GitHub</a>
+          <a href={`${repo}/issues`}>Report an issue</a>
+        </nav>
+      </div>
+    </footer>
+
     <TryIt client:only="svelte" />
     <script>
+      import { startDither } from '../lib/hero-dither';
+      import { chartMarks, heroMarks, toolMarks } from '../lib/landing-marks';
+      import { drawMarks } from '../lib/marks';
       import { enhancePlatformDownloads } from '../lib/platform-downloads.mjs';
+      import { scrollByWindow } from '../lib/window-scroll.mjs';
+
       enhancePlatformDownloads(document, navigator);
+      scrollByWindow([...document.querySelectorAll<HTMLElement>('main > *')]);
+      const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+      startDither(hero.querySelector<HTMLCanvasElement>('[data-dither]')!, hero);
+      for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas[data-marks]')) {
+        drawMarks(canvas, () => canvas.dataset.marks === 'hero' ? heroMarks(hero) : canvas.dataset.marks === 'chart' ? chartMarks(canvas) : toolMarks(canvas));
+      }
     </script>
   </body>
 </html>

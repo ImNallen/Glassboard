@@ -1,0 +1,8 @@
+---
+import { shortcutKeys } from '@glassboard/ui/shortcuts';
+/** A shortcut as keycaps. Both platforms' keys are in the page; `html[data-keys]` picks one (see landing.css). */
+interface Props { shortcut: string }
+const { shortcut } = Astro.props;
+---
+
+{[true, false].map(mac => <span class:list={['keys', mac ? 'for-mac' : 'for-pc']}>{shortcutKeys(shortcut, mac).map(key => <kbd class:list={[{ word: key.length > 1 }]}>{key}</kbd>)}</span>)}
