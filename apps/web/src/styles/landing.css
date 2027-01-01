@@ -1,0 +1,213 @@
+/* The landing page. Shared tokens, header and buttons come from global.css. */
+:root {
+  --screen: #f6f7f6;
+  --screen-line: #d5dad7;
+  --screen-card: #ffffff;
+  --danger: #c0463c;
+  /* hero-dither.ts reads these two, so keep them six-digit hex. */
+  --dither-dense: #4dcaa0;
+  --dither-sparse: #a3e9d1;
+  --app-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --gutter: 64px;
+  /* The content column: 1200px as designed, growing on screens that are both wide and tall.
+     Type and pictures are sized from it, so the page grows as a whole. */
+  --column: max(1200px, min(72vw, 130svh, 1680px));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --screen: #161817;
+    --screen-line: #2d3230;
+    --screen-card: #1e2220;
+    --danger: #f08a80;
+    --dither-sparse: #1f6b56;
+  }
+}
+
+/* The demo reports its own platform's keys; both sets are in the page. */
+html:not([data-keys='pc']) .for-pc, html[data-keys='pc'] .for-mac { display: none; }
+
+.wrap { width: min(var(--column), 100% - 80px); }
+main h2, main h3 { margin: 0; font-weight: 600; text-wrap: balance; }
+main h2 { font-size: clamp(38px, 4.4vw, var(--column) * .0467); line-height: 1.08; letter-spacing: -.04em; }
+main h3 { font-size: 24px; line-height: 1.25; letter-spacing: -.025em; }
+main section p { font-size: calc(12px + var(--column) / 240); color: var(--muted); text-wrap: pretty; }
+main section .small { font-size: calc(9px + var(--column) / 240); line-height: 1.45; }
+.button.try-button { background: var(--fg); color: var(--bg); }
+.button.try-button:hover { background: color-mix(in srgb, var(--fg) 82%, var(--bg)); }
+
+/* The header is placed against the body, whose width holds still when the demo removes the scrollbar. */
+body { position: relative; }
+/* The demo pads the page where the scrollbar was. Run full-width backgrounds across that strip too. */
+.annotating :is(.hero, .band, footer) { margin-right: calc(-1 * var(--scrollbar-width, 0px)); padding-right: var(--scrollbar-width, 0px); }
+
+/* Hero: the page as Glassboard sees it while you annotate. */
+.landing-top { position: absolute; z-index: 2; inset: 0 0 auto; }
+.landing-top nav a { color: var(--fg); }
+.hero { position: relative; display: flex; flex-direction: column; min-height: 100svh; overflow: hidden; padding: calc(var(--header-height) + clamp(64px, 64px + (100svh - 900px) * .3, 240px)) 0 136px; }
+.hero-dither, .hero-glow, .hero-marks { position: absolute; pointer-events: none; }
+.hero-dither { top: 0; left: 0; image-rendering: pixelated; }
+.hero-glow { inset: 0; box-shadow: inset 0 0 0 2px rgb(77 202 160 / .85), inset 0 0 12px 3px rgb(77 202 160 / .5), inset 0 0 32px 6px rgb(77 202 160 / .3); }
+.hero-marks { z-index: 3; inset: 0; width: 100%; height: 100%; }
+.intro { position: relative; }
+.hero h1 { --size: min(var(--column) * .1067, (100vw - 80px) / 9.15); font-size: var(--size); font-weight: 600; line-height: 1; letter-spacing: -.045em; width: fit-content; }
+.hero .sentence { display: block; white-space: nowrap; }
+.hero .lede { max-width: 25em; margin-top: 32px; font-size: calc(12px + var(--column) / 150); line-height: 1.5; }
+.actions { position: relative; display: flex; gap: 14px; width: fit-content; margin-top: 32px; }
+.actions .button { min-height: calc(32px + var(--column) / 60); padding-inline: 22px; font-size: calc(11px + var(--column) / 240); }
+.hero .small { width: fit-content; margin-top: 14px; }
+/* Where the written note starts; landing-marks.ts draws it and its arrow. */
+.note-anchor { position: absolute; left: calc(100% + 268px); top: 56px; width: 1px; height: 1px; }
+/* TryIt.svelte opens the real toolbar in this same spot. */
+.hero-toolbar { position: absolute; z-index: 2; bottom: 28px; left: 50%; transform: translateX(-50%); }
+.hero-toolbar.full { cursor: pointer; }
+.hero-toolbar.small-screen { display: none; }
+/* The demo brings the real frame and toolbar and wants a clean page to draw on. */
+.annotating :is(.hero-glow, .hero-marks, .hero-toolbar) { visibility: hidden; }
+
+.heading { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gutter); }
+.heading h2 { max-width: calc(var(--column) * .467); }
+.heading p { width: calc(var(--column) * .367); flex-shrink: 0; }
+.point { padding-block: 150px; }
+.keyboard { padding-bottom: 160px; }
+
+/* Sample apps, drawn in SVG so they scale as one picture. */
+.mock { display: block; width: 100%; height: auto; font-family: var(--app-font); }
+.mock .quiet { fill: var(--muted); }
+.mock .plain { fill: var(--fg); }
+.mock .strong { fill: var(--fg); font-weight: 600; }
+.mock .rule { stroke: var(--line); fill: none; }
+.mock .card { fill: var(--screen-card); stroke: var(--line); }
+.mock .screen-fill { fill: var(--screen); }
+.mock .screen-line { fill: var(--screen-line); }
+.mock .series { fill: none; stroke: var(--fg); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.mock .invalid { fill: none; stroke: var(--danger); }
+.mock .invalid-text { fill: var(--danger); }
+.mock .pay { fill: var(--fg); }
+.mock .pay-text { fill: var(--bg); font-weight: 600; }
+.mock .outline, .mock .corners { fill: none; stroke: var(--fg); }
+.mock .outline { stroke-width: 2; }
+.mock .corners { stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+.scene { position: relative; margin-top: 64px; border-radius: 18px; background: var(--screen); overflow: hidden; }
+.scene::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+.stage { position: relative; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-toolbar { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); }
+
+.story { display: grid; grid-template-columns: 386fr 420fr 330fr; gap: 32px; padding-bottom: 150px; }
+.story .copy { padding-top: 32px; }
+.story .copy p { max-width: calc(var(--column) * .284); margin-top: 22px; }
+.story .mock { border-radius: 18px; }
+
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px 48px; margin: 72px 0 0; padding: 0; list-style: none; }
+.tools li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px 8px; }
+.example { position: relative; grid-column: 1 / -1; width: 100%; max-width: calc(var(--column) * .2267); aspect-ratio: 272 / 180; }
+.example > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.keys { display: flex; gap: 5px; }
+.tools kbd { display: grid; place-items: center; min-width: 32px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--screen); font: 500 14px/1 var(--app-font); }
+
+.band { padding-block: 130px; background: #143d33; color: #fff; }
+.band .wrap { display: flex; align-items: center; gap: 100px; }
+.band p { max-width: calc(var(--column) * .417); margin-top: 24px; color: #b4d3c8; }
+.band .keys { gap: 16px; flex-shrink: 0; }
+.band kbd { --cap: clamp(104px, 10.8vw, var(--column) * .13); display: grid; place-items: center; width: var(--cap); height: var(--cap); padding-bottom: 8px; border-radius: calc(var(--cap) * .19); background: var(--accent); box-shadow: inset 0 -8px #143d3366; color: var(--on-accent); font: 500 calc(var(--cap) * .44)/1 var(--app-font); }
+.band kbd.word { font-size: calc(var(--cap) * .28); }
+
+.privacy { padding-block: 150px; }
+.heading.privacy h2 { max-width: calc(var(--column) * .55); font-size: clamp(28px, 3.1vw, var(--column) * .0333); line-height: 1.2; letter-spacing: -.03em; }
+
+.get { padding-bottom: 110px; scroll-margin-top: 48px; }
+.get ul { margin: 48px 0 0; padding: 0; list-style: none; }
+.get li { display: grid; grid-template-columns: 200px 1fr auto; align-items: center; gap: 32px; padding-block: 26px; border-top: 1px solid var(--line); }
+.get li p:first-child { color: var(--fg); }
+
+footer { border-top: 1px solid var(--line); }
+footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 36px 44px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 32px; }
+footer nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 14px; text-decoration: none; }
+footer nav a:hover { color: var(--fg); }
+
+/* No room beside the buttons for the arrow and note. */
+@media (max-width: 1080px) {
+  .note-anchor { display: none; }
+  .story { grid-template-columns: 420fr 330fr; }
+  .story .copy { grid-column: 1 / -1; padding: 0 0 16px; }
+  .story .copy p { max-width: 500px; }
+  .band .wrap { gap: 56px; }
+}
+@media (max-width: 960px) {
+  :root { --gutter: 32px; }
+  .heading p { width: 340px; }
+  .tools { gap: 56px 32px; }
+  .band .wrap { flex-direction: column; align-items: flex-start; }
+  .get li { grid-template-columns: 120px 1fr auto; }
+}
+@media (max-width: 760px) {
+  main h2 { font-size: 38px; }
+  main .button { width: 100%; }
+  .landing-top nav .wide, .hero-toolbar.full, .actions .try-button { display: none; }
+  .wrap { width: calc(100% - 48px); }
+  .hero { padding: calc(var(--header-height) + 40px) 0 230px; }
+  .hero h1 { --size: min(88px, 14.4vw); }
+  .hero .sentence > span { display: block; }
+  .hero .lede { margin-top: 28px; font-size: 17px; }
+  .actions { width: 100%; margin-top: 22px; }
+  .hero .small { margin-top: 24px; }
+  .hero-toolbar.small-screen { display: block; bottom: 22px; }
+  .heading { flex-direction: column; align-items: flex-start; gap: 24px; }
+  .heading p { width: auto; }
+  .point { padding-block: 88px; }
+  /* Crop to the part of the chart being talked about. */
+  .scene { margin-top: 24px; aspect-ratio: 342 / 290; }
+  .stage { position: absolute; width: 175.44%; left: -29.24%; top: -11.03%; }
+  .scene-toolbar { display: none; }
+  .story { grid-template-columns: 1fr; gap: 20px; padding-bottom: 88px; }
+  .story .copy { padding-bottom: 0; }
+  .keyboard { padding-bottom: 88px; }
+  .tools { grid-template-columns: 1fr; gap: 0; margin-top: 24px; }
+  .tools li { grid-template-columns: 108px 1fr auto; gap: 17px; padding-block: 12px; border-top: 1px solid var(--line); }
+  .tools h3 { font-size: 16px; letter-spacing: 0; }
+  .example { grid-column: auto; }
+  .band { padding-block: 72px; }
+  .band .wrap { gap: 36px; }
+  .band .keys { gap: 9px; }
+  .band kbd { --cap: 88px; box-shadow: inset 0 -5px #143d3366; padding-bottom: 5px; }
+  .privacy { padding-block: 88px; }
+  .get { padding-bottom: 88px; }
+  .get ul { margin-top: 32px; }
+  .get li { grid-template-columns: 1fr; gap: 12px; padding-block: 24px; }
+  footer .wrap { flex-direction: column; align-items: flex-start; }
+  footer nav { gap: 0 18px; }
+}
+
+/* Where every section fits in one window, scrolling moves a window at a time. */
+@media (min-width: 1081px) and (min-height: 700px) {
+  :root { --footer: 108px; }
+  html { scroll-snap-type: y mandatory; }
+  .hero, .point, .story, .keyboard, .band, .closing { min-height: 100svh; scroll-snap-align: start; }
+
+  .hero { padding-top: calc(var(--header-height) + clamp(24px, 64px + (100svh - 860px) * .3, 240px)); padding-bottom: 104px; }
+  .hero h1 { --size: min(var(--column) * .1067, (100vw - 80px) / 9.15, 16svh); }
+
+  /* The sample app sits beside its text, on the opposite side from the next section's pictures. */
+  .point { display: grid; grid-template-columns: 790fr 362fr; align-items: center; gap: 48px; padding-block: 0; }
+  .point .heading { order: 1; flex-direction: column; align-items: flex-start; gap: 22px; }
+  .point .heading p { width: auto; }
+  .point .scene { margin-top: 0; }
+
+  .story { align-content: center; align-items: center; padding-bottom: 0; }
+  .story .copy { padding-top: 0; }
+
+  .keyboard { display: flex; flex-direction: column; justify-content: center; padding-block: 0; }
+  .tools { gap: 4svh 48px; margin-top: 5svh; }
+  .tools li { row-gap: 12px; }
+  .example { max-width: min(var(--column) * .2267, (25svh - 82px) * 272 / 180); }
+
+  .band { display: flex; align-items: center; padding-block: 0; }
+
+  .closing { display: flex; flex-direction: column; justify-content: space-evenly; min-height: calc(100svh - var(--footer)); }
+  .privacy, .get { padding-block: 0; margin-block: 0; }
+  .get ul { margin-top: 3.2svh; }
+  .get li { padding-block: 2.2svh; }
+  footer .wrap { height: calc(var(--footer) - 1px); padding-block: 0; }
+}

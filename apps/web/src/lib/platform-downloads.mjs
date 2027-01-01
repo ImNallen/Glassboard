@@ -21,32 +21,29 @@ export function detectDesktopPlatform(hints) {
   return match?.platform ?? null;
 }
 
-/** @param {Document} document @param {PlatformHints} hints */
+/** @type {Record<Exclude<DesktopPlatform, null>, string>} */
+const names = { macos: 'macOS', windows: 'Windows', linux: 'Linux' };
+
+/**
+ * What the main download button says to a visitor on `platform`, or null when there is no installer for it.
+ * @param {DesktopPlatform} platform @param {string[]} available Platforms with an installer in this release.
+ */
+export function recommendDownload(platform, available) {
+  if (!platform || !available.includes(platform)) return null;
+  const others = platforms.map(entry => entry.platform).filter(other => other !== platform && available.includes(other)).map(other => names[other]);
+  const limits = platform === 'linux' ? ' Linux support is experimental and needs an X11 session.' : '';
+  return { label: `Download for ${names[platform]}`, note: `Free and open source.${limits}${others.length ? ` Also for ${others.join(' and ')}.` : ''}` };
+}
+
+/** Point the main button straight at the installer for this computer. @param {Document} document @param {PlatformHints} hints */
 export function enhancePlatformDownloads(document, hints) {
+  const button = document.querySelector('[data-download]'), note = document.querySelector('[data-download-note]');
+  const links = [...document.querySelectorAll('[data-platform]')].flatMap(link => link instanceof HTMLAnchorElement ? [link] : []);
   const platform = detectDesktopPlatform(hints);
-  if (!platform) return;
-
-  const list = document.getElementById('downloads');
-  const toggle = document.querySelector('.download-toggle');
-  if (!list || !(toggle instanceof HTMLButtonElement)) return;
-  const cards = Array.from(list.querySelectorAll('div.download'));
-  if (!cards.every(card => card instanceof HTMLElement)) return;
-  const recommended = cards.find(card => card.dataset.platform === platform);
-  const alternatives = cards.filter(card => card !== recommended);
-  const firstAlternative = alternatives[0]?.querySelector('a');
-  if (!recommended || !alternatives.length || !firstAlternative) return;
-
-  let expanded = false;
-  toggle.addEventListener('click', () => {
-    expanded = !expanded;
-    for (const card of alternatives) card.hidden = !expanded;
-    toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.textContent = expanded ? 'Show recommended download' : 'Show all downloads';
-    if (expanded) firstAlternative.focus();
-    else toggle.focus();
-  });
-
-  list.prepend(recommended);
-  for (const card of alternatives) card.hidden = true;
-  toggle.hidden = false;
+  const choice = recommendDownload(platform, links.map(link => link.dataset.platform ?? ''));
+  const link = links.find(link => link.dataset.platform === platform);
+  if (!choice || !link || !(button instanceof HTMLAnchorElement) || !note) return;
+  button.href = link.href;
+  button.textContent = choice.label;
+  note.textContent = choice.note;
 }
